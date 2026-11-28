@@ -165,6 +165,64 @@ static void wav_tap(const int16_t *dst, int frames) {
     }
 }
 
+/* Retro-captura (F9): anillo con los ultimos RETRO_SECS segundos del flujo ya
+ * mezclado, que es exactamente lo que suena.  Sirve para capturar un instante
+ * concreto despues de oirlo (un crujido, un chasquido), sin tener que empezar
+ * a grabar antes.  Solo el hilo de audio toca el anillo; el teclado deja una
+ * peticion y es ese mismo hilo quien escribe el fichero. */
+#define RETRO_SECS  10
+#define RETRO_FRAMES ((size_t)AUDIO_FREQ * RETRO_SECS)
+static int16_t      *retro_buf;
+static size_t        retro_pos, retro_n;
+static volatile LONG retro_req;
+
+static void retro_write_file(void) {
+    if (retro_n == 0 || !retro_buf) return;
+    char path[MAX_PATH];
+    int n = 1;
+    do { snprintf(path, sizeof path, "%sretro_%d.wav", exe_dir(), n++); }
+    while (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES && n < 1000);
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    uint32_t bytes = (uint32_t)(retro_n * 4);
+    uint8_t h[44];
+    memset(h, 0, sizeof h);
+    memcpy(h, "RIFF", 4); memcpy(h + 8, "WAVEfmt ", 8);
+    wav_put32(h + 4, 36 + bytes);
+    wav_put32(h + 16, 16); wav_put16(h + 20, 1); wav_put16(h + 22, 2);
+    wav_put32(h + 24, AUDIO_FREQ); wav_put32(h + 28, AUDIO_FREQ * 4);
+    wav_put16(h + 32, 4); wav_put16(h + 34, 16);
+    memcpy(h + 36, "data", 4); wav_put32(h + 40, bytes);
+    fwrite(h, 1, sizeof h, f);
+    size_t first = (retro_pos + RETRO_FRAMES - retro_n) % RETRO_FRAMES;
+    size_t head = RETRO_FRAMES - first;
+    if (head > retro_n) head = retro_n;
+    fwrite(retro_buf + first * 2, 4, head, f);
+    if (retro_n > head) fwrite(retro_buf, 4, retro_n - head, f);
+    fclose(f);
+}
+
+static void retro_tap(const int16_t *dst, int frames) {
+    if (!retro_buf) {
+        retro_buf = (int16_t *)malloc(RETRO_FRAMES * 2 * sizeof(int16_t));
+        if (!retro_buf) return;
+        retro_pos = retro_n = 0;
+    }
+    size_t done = 0;
+    while (done < (size_t)frames) {
+        size_t chunk = RETRO_FRAMES - retro_pos;
+        if (chunk > (size_t)frames - done) chunk = (size_t)frames - done;
+        memcpy(retro_buf + retro_pos * 2, dst + done * 2, chunk * 4);
+        retro_pos = (retro_pos + chunk) % RETRO_FRAMES;
+        done += chunk;
+        if (retro_n < RETRO_FRAMES) {
+            retro_n += chunk;
+            if (retro_n > RETRO_FRAMES) retro_n = RETRO_FRAMES;
+        }
+    }
+    if (InterlockedExchange(&retro_req, 0)) retro_write_file();
+}
+
 /* Fill a fragment from the APU.  With the throttle off the emulation runs far
  * ahead of real time, so the ring fills much faster than the device drains it;
  * rather than muting (or letting it overflow) we decimate to the newest
@@ -192,6 +250,7 @@ static void audio_render(int16_t *dst, int frames) {
         memset(dst, 0, (size_t)frames * 2 * sizeof(int16_t));
     }
     wav_tap(dst, frames);
+    retro_tap(dst, frames);
 }
 static void audio_fill(int16_t *dst) { audio_render(dst, AUDIO_SAMPLES); }
 /* Callback shape expected by audio_out (interleaved stereo s16). */
@@ -1129,6 +1188,12 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         /* F1-F9 load a save-state slot, Shift+F1-F9 save into it.  These take
            priority over the old single-key actions (About / screenshot /
            history), which move to Alt and F12 respectively. */
+        /* Alt+F9: volcar los ultimos RETRO_SECS segundos de audio a
+           retro_N.wav (F9 solo esta tomado por los save-states). */
+        if (vk == VK_F9 && (GetKeyState(VK_MENU) & 0x8000)) {
+            InterlockedExchange(&retro_req, 1);
+            return 0;
+        }
         if (vk >= VK_F1 && vk <= VK_F9) {
             int slot = vk - VK_F1;
             int shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;

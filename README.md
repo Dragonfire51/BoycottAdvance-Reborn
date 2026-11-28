@@ -207,11 +207,27 @@ per button). Defaults:
 
 Emulator shortcuts: `F1`..`F9` load save-state slots 0..8, `Shift`+`F1`..`F9`
 save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
-`P` pause, `Esc` quit. **Hold `TAB` to fast-forward** while it is down, and
+`P` pause, `Alt`+`F9` save the last 10 s of audio, `Esc` quit. **Hold `TAB` to fast-forward** while it is down, and
 `-` / `=` change the output volume in 10 % steps (0..200 %).
 
 ## Version history
 
+- **v1.4.67** - Retro audio capture (`Alt`+`F9`). The reporter narrowed the
+  crunch down to two exact moments of *Medabots: Rokusho*: just before the
+  judge says "Medabots, robattle!" and right after the score appears, about
+  1.5 s each - both scene transitions, i.e. the loudest passages. Chasing that
+  needed the audio of that precise instant, so the mixer now keeps the last
+  10 seconds of what is actually playing in a ring buffer and `Alt`+`F9`
+  writes them to `retro_N.wav` next to the executable. (`F9` alone is the
+  save-state slot 8, hence the modifier.) The ring is touched only by the
+  audio thread; the key leaves a request and that thread writes the file, so
+  there is no locking in the render path. Verified with an offline harness:
+  25 s of input dumped as the last 441 000 frames in chronological order.
+  Also ruled out with a purpose-built test ROM (same tones in both emulators):
+  the PSG generators match mGBA on pitch (992.8 vs 992.9 Hz), duty, level
+  (within 1 %) and spectrum (1-2 %), and the 4-channel saturation matches too
+  (6.0 % vs 6.7 % of samples at the DAC ceiling), so the mixer gain staging is
+  not the culprit.
 - **v1.4.66** - Audio buffer. The log from the reporter (`headroom=25 %`,
   engine OpenAL) shows the setting did take effect this time and the crunch is
   unchanged, so the DAC is out for good. It also shows what the data path looks
