@@ -1813,3 +1813,13 @@ Videos publicados en el repo `Dragonfire51/boycottadvance-reborn-session-export`
   the user to record with a phone. Ask for that WAV, never for a phone capture:
   the phone one is mono, has DC, is AAC and band-limited, and cannot be used to
   measure clipping or artefacts.
+- **A zeroed WAV header means the app died before `audio_close()`.** The tap now
+  patches the RIFF/data sizes every two seconds for that reason; do not assume a
+  capture is invalid just because `wave.open` refuses it - fix the header with
+  the real file length and the audio is all there.
+- **Check the peak of a capture before drawing conclusions from it.** peak
+  24528 = 511*48 is the 10-bit DAC ceiling, so a capture with that peak was made
+  with headroom 100 and volume 100; one at ~12264 was made at volume 50. The
+  first user capture had 19 samples at the ceiling in 158 s, so clipping was not
+  what he heard even though the battle scene in the test savestate clips 4.86 %
+  of the time.

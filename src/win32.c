@@ -147,7 +147,21 @@ static void wav_tap(const int16_t *dst, int frames) {
     if (!wav_f || wav_bytes >= wav_max_bytes) return;
     size_t n = (size_t)frames * 4;
     if (wav_bytes + (long)n > wav_max_bytes) n = (size_t)(wav_max_bytes - wav_bytes);
-    if (fwrite(dst, 1, n, wav_f) == n) wav_bytes += (long)n;
+    if (fwrite(dst, 1, n, wav_f) != n) return;
+    long prev = wav_bytes;
+    wav_bytes += (long)n;
+    /* Reescribir los tamanos cada 2 s: si el proceso muere sin pasar por
+     * audio_close() (fin de tarea, cuelgue del driver) el fichero sigue siendo
+     * un WAV valido.  Sin esto el header se queda a 0 y hay reproductores que
+     * lo rechazan. */
+    if (prev / (AUDIO_FREQ * 4) != wav_bytes / (AUDIO_FREQ * 4)) {
+        long pos = ftell(wav_f);
+        uint8_t v[4];
+        fflush(wav_f);
+        fseek(wav_f, 4, SEEK_SET);  wav_put32(v, (uint32_t)(36 + wav_bytes)); fwrite(v, 1, 4, wav_f);
+        fseek(wav_f, 40, SEEK_SET); wav_put32(v, (uint32_t)wav_bytes);        fwrite(v, 1, 4, wav_f);
+        fseek(wav_f, pos, SEEK_SET);
+    }
 }
 
 /* Fill a fragment from the APU.  With the throttle off the emulation runs far
@@ -637,7 +651,8 @@ static void audio_diag_log(float fps) {
         else snprintf(path, sizeof path, "audio_diag.log");
         f = fopen(path, "wt");
         if (f) {
-            fprintf(f, "# t_s fps underruns drops held mixed avail\n");
+            fprintf(f, "# t_s fps underruns drops held mixed avail | ajustes: headroom=%d%% volumen=%d%% motor=%d\n",
+                    cfg.mix_headroom, cfg.vol_pct, cfg.sound_engine);
             fflush(f);
         }
     }
@@ -955,12 +970,20 @@ static void vol_set(int pct) {
 static int ff_hold(void) { return (GetAsyncKeyState(VK_TAB) & 0x8000) != 0; }
 /* -/= bajan y suben el volumen 10 % (flancos, para no repetir al mantener). */
 static void poll_volume_keys(void) {
-    static int prev_minus, prev_plus;
+    static int prev_minus, prev_plus, prev_lb, prev_rb;
     int minus = (GetAsyncKeyState(VK_OEM_MINUS) & 0x8000) != 0;
     int plus  = (GetAsyncKeyState(VK_OEM_PLUS)  & 0x8000) != 0;
+    int lb    = (GetAsyncKeyState(VK_OEM_4)     & 0x8000) != 0;   /* [ */
+    int rb    = (GetAsyncKeyState(VK_OEM_6)     & 0x8000) != 0;   /* ] */
     if (minus && !prev_minus) vol_set(cfg.vol_pct - 10);
     if (plus  && !prev_plus)  vol_set(cfg.vol_pct + 10);
-    prev_minus = minus; prev_plus = plus;
+    /* [ y ] ajustan el margen de mezcla sin tocar el .ini y sin reiniciar: es
+     * la forma de comparar de oido si el recorte del DAC es lo que suena. */
+    if (lb && !prev_lb) { cfg.mix_headroom = cfg.mix_headroom > 25 ? cfg.mix_headroom - 10 : 25;
+                          apu_set_headroom(cfg.mix_headroom); save_cfg(); }
+    if (rb && !prev_rb) { cfg.mix_headroom = cfg.mix_headroom < 100 ? cfg.mix_headroom + 10 : 100;
+                          apu_set_headroom(cfg.mix_headroom); save_cfg(); }
+    prev_minus = minus; prev_plus = plus; prev_lb = lb; prev_rb = rb;
 }
 
 static void do_action(int id) {

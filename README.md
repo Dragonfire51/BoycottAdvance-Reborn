@@ -212,6 +212,18 @@ save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
 
 ## Version history
 
+- **v1.4.65** - Making the capture trustworthy, and a live A/B. The first
+  `audio_dump.wav` came back with a zeroed header (the process exits without
+  passing through `audio_close`), so the sizes are now rewritten every two
+  seconds and the file is always valid. It also proved that nothing had been
+  changed when it was recorded: its peak is 24528, the exact full-scale DAC
+  value, so it was made with `MixerHeadroom 100` and volume 100 %, and it
+  contains 19 samples at the ceiling in 158 s, i.e. no clipping at all - the
+  crunch in that capture is not the DAC. To remove the guesswork,
+  `audio_diag.log` now starts with `headroom`, `volume` and `engine` in effect,
+  and `[` / `]` lower and raise the headroom live (25..100 %, saved to the
+  `.ini`), so the comparison can be made while the game is running instead of
+  editing the file and restarting.
 - **v1.4.64** - Audio capture. `MixerHeadroom` did not change the crunch for
   the reporter (60 % and 50 % still sound the same), so the DAC ceiling is out
   as a cause. `RecordAudio 1` in the `.ini` now dumps the exact stream that goes
