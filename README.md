@@ -212,6 +212,20 @@ save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
 
 ## Version history
 
+- **v1.4.66** - Audio buffer. The log from the reporter (`headroom=25 %`,
+  engine OpenAL) shows the setting did take effect this time and the crunch is
+  unchanged, so the DAC is out for good. It also shows what the data path looks
+  like: zero drops, 20 ring underruns in 145 s, and the ring falling to 482
+  samples (11 ms) while the device asks for 1024 at a time (23 ms) - every one
+  of those is a click, because the mixer has to hold the last sample. The
+  fill target was fixed at 2048 samples (46 ms); it is now `AudioBufferMs`
+  (25..150, default 70 = 3087 samples), and `audio_diag.log` prints it next to
+  the other effective settings. If a larger buffer makes the crunch fainter,
+  the remaining problem is in the refill path, not in the audio itself.
+  Also measured while looking for this: the Direct Sound FIFO never underruns
+  in either test scene (0 of 500 000 pops, FIFO always full), the noise channel
+  matches GBATEK's period and LFSR, and the average spectrum of the boot intro
+  over 18 s is within 1-4 dB of mGBA's in every band.
 - **v1.4.65** - Making the capture trustworthy, and a live A/B. The first
   `audio_dump.wav` came back with a zeroed header (the process exits without
   passing through `audio_close`), so the sizes are now rewritten every two

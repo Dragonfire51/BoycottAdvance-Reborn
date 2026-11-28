@@ -57,6 +57,7 @@ typedef struct {
     int  vol_pct;                 /* volumen de salida, % (0..200) */
     int  mix_headroom;            /* margen de mezcla, % (25..100); 100 = recorte del hardware */
     int  record_audio;            /* volcar el flujo de audio a audio_dump.wav */
+    int  audio_buf_ms;            /* objetivo de llenado del ring, en ms (25..150) */
     int  biosenable, biosfastboot, skipintros, autorun, flashid, state_slot;
     int  video_backend;
     int  sound_engine;            /* AUDIO_ENGINE_* selected in Options */
@@ -406,6 +407,9 @@ static void cfg_load(const char *path) {
     cfg.sound_enable = ini_geti(path, "SoundEnable", 1);
     cfg.mix_headroom = ini_geti(path, "MixerHeadroom", 100);
     cfg.record_audio = ini_geti(path, "RecordAudio", 0);
+    cfg.audio_buf_ms = ini_geti(path, "AudioBufferMs", 70);
+    if (cfg.audio_buf_ms < 25) cfg.audio_buf_ms = 25;
+    if (cfg.audio_buf_ms > 150) cfg.audio_buf_ms = 150;
     cfg.gbc_sound    = ini_geti(path, "GameboySoundEnable", 1);
     cfg.dsound_a     = ini_geti(path, "DirectSoundAEnable", 1);
     cfg.dsound_b     = ini_geti(path, "DirectSoundBEnable", 1);
@@ -450,13 +454,13 @@ static int cfg_save(const char *path) {
       "DirectSoundAEnable %d\nDirectSoundBEnable %d\nBIOSEnable %d\nBIOSFastBoot %d\n"
       "SkipIntros %d\nAutoRun %d\nFlashROMId %d\nStateSlot %d\nVideoBackend %d\n"
       "SoundEngine %d\nSmoothEmulation %d\nScaleMode %d\nReverseStereo %d\n"
-      "VolumePercent %d\nMixerHeadroom %d\nRecordAudio %d\nOwnCaption %d\nRomPath %s\n",
+      "VolumePercent %d\nMixerHeadroom %d\nRecordAudio %d\nAudioBufferMs %d\nOwnCaption %d\nRomPath %s\n",
       cfg.zoom, cfg.scanline, cfg.autothrottle, cfg.showfps, cfg.showfps_pct,
       cfg.frameskip, cfg.autoframeskip, cfg.sound_enable, cfg.gbc_sound,
       cfg.dsound_a, cfg.dsound_b, cfg.biosenable, cfg.biosfastboot,
       cfg.skipintros, cfg.autorun, cfg.flashid, cfg.state_slot,
       cfg.video_backend, cfg.sound_engine, cfg.smooth, cfg.scalemode, cfg.reverse_stereo,
-      cfg.vol_pct, cfg.mix_headroom, cfg.record_audio, cfg.owncaption, cfg.lastdir) < 0) ok = 0;
+      cfg.vol_pct, cfg.mix_headroom, cfg.record_audio, cfg.audio_buf_ms, cfg.owncaption, cfg.lastdir) < 0) ok = 0;
     for (int i = 0; i < KP_COUNT; i++)
         if (fprintf(f, "Key_%s %d\n", KP_NAME[i], cfg.keymap[i]) < 0) ok = 0;
     for (int i = 0; i < KP_COUNT; i++)
@@ -651,8 +655,8 @@ static void audio_diag_log(float fps) {
         else snprintf(path, sizeof path, "audio_diag.log");
         f = fopen(path, "wt");
         if (f) {
-            fprintf(f, "# t_s fps underruns drops held mixed avail | ajustes: headroom=%d%% volumen=%d%% motor=%d\n",
-                    cfg.mix_headroom, cfg.vol_pct, cfg.sound_engine);
+            fprintf(f, "# t_s fps underruns drops held mixed avail | ajustes: headroom=%d%% volumen=%d%% motor=%d buffer=%dms\n",
+                    cfg.mix_headroom, cfg.vol_pct, cfg.sound_engine, cfg.audio_buf_ms);
             fflush(f);
         }
     }
@@ -1339,8 +1343,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show) {
            alone is too coarse (Sleep(1) granularity) and drifts. */
         if (!g_paused && g->rom_size > 0) {
             if (cfg.autothrottle && !ff_hold() && cfg.sound_enable && g_audio_active) {
+                /* Objetivo de llenado: con 2048 muestras (46 ms) el ring bajaba
+                 * a menos del fragmento del dispositivo (1024) cada pocos
+                 * segundos, y cada vez que pasa se sostiene la ultima muestra:
+                 * eso son chasquidos.  Con 70 ms hay margen para el jitter del
+                 * planificador sin subir la latencia de forma molesta. */
                 uint32_t t0 = GetTickCount();
-                while (apu_available() > 2048 && GetTickCount() - t0 < 50) Sleep(1);
+                int target = cfg.audio_buf_ms * AUDIO_FREQ / 1000;
+                while (apu_available() > target && GetTickCount() - t0 < 50) Sleep(1);
             }
             gba_update_keypad(g, key_state());
             gba_run_frame(g);

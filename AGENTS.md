@@ -1823,3 +1823,11 @@ Videos publicados en el repo `Dragonfire51/boycottadvance-reborn-session-export`
   first user capture had 19 samples at the ceiling in 158 s, so clipping was not
   what he heard even though the battle scene in the test savestate clips 4.86 %
   of the time.
+- **The user's crunch survives headroom 25 % (verified in `audio_diag.log`)**,
+  so it is not the DAC clamp, and it survives three engines (SDL, OpenAL,
+  DirectSound), so it is not one API. What is left is the refill timing: the
+  ring dipped to 482 samples (11 ms) while the device asks for 1024 (23 ms), and
+  each of those is a held sample = a click. `AudioBufferMs` (default 70) is the
+  knob. The tap in `audio_render` proves the *stream* is clean, so if a bigger
+  buffer does not help, stop looking at the mixer: ask for the WAV to be played
+  in a normal player, which removes the emulator from the chain.
