@@ -207,11 +207,20 @@ per button). Defaults:
 
 Emulator shortcuts: `F1`..`F9` load save-state slots 0..8, `Shift`+`F1`..`F9`
 save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
-`P` pause, `Alt`+`F9` save the last 10 s of audio, `Esc` quit. **Hold `TAB` to fast-forward** while it is down, and
+`P` pause, `Ctrl`+`F9` (or `Alt`+`F9`) save the last 10 s of audio, `Esc` quit. **Hold `TAB` to fast-forward** while it is down, and
 `-` / `=` change the output volume in 10 % steps (0..200 %).
 
 ## Version history
 
+- **v1.4.68** - Retro capture reachable. v1.4.67 shipped the ring but the
+  hotkey never fired: with Alt held Windows sends `WM_SYSKEYDOWN`, not
+  `WM_KEYDOWN`, and that message was not handled, so `Alt`+`F9` fell into the
+  system menu and did nothing. `WM_SYSKEYDOWN` is handled now, `Ctrl`+`F9`
+  does the same without Alt, and the dump is named `retro_<date>_<time>.wav`
+  so the new file is obvious. It is written to the directory of the
+  executable (the same one that holds the .ini), not to the working directory,
+  and a short beep confirms the write. Everything else in the ring is
+  unchanged: 10 s of the mixed stream, touched only by the audio thread.
 - **v1.4.67** - Retro audio capture (`Alt`+`F9`). The reporter narrowed the
   crunch down to two exact moments of *Medabots: Rokusho*: just before the
   judge says "Medabots, robattle!" and right after the score appears, about

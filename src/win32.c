@@ -179,9 +179,10 @@ static volatile LONG retro_req;
 static void retro_write_file(void) {
     if (retro_n == 0 || !retro_buf) return;
     char path[MAX_PATH];
-    int n = 1;
-    do { snprintf(path, sizeof path, "%sretro_%d.wav", exe_dir(), n++); }
-    while (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES && n < 1000);
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    snprintf(path, sizeof path, "%sretro_%04d%02d%02d_%02d%02d%02d.wav", exe_dir(),
+             st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
     FILE *f = fopen(path, "wb");
     if (!f) return;
     uint32_t bytes = (uint32_t)(retro_n * 4);
@@ -200,6 +201,7 @@ static void retro_write_file(void) {
     fwrite(retro_buf + first * 2, 4, head, f);
     if (retro_n > head) fwrite(retro_buf, 4, retro_n - head, f);
     fclose(f);
+    MessageBeep(MB_ICONASTERISK);   /* confirmacion audible de que se guardo */
 }
 
 static void retro_tap(const int16_t *dst, int frames) {
@@ -1182,18 +1184,24 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         mm->ptMinTrackSize.y = r.bottom - r.top;
         return 0;
     }
+    case WM_SYSKEYDOWN: {
+        /* Con Alt pulsado Windows manda WM_SYSKEYDOWN, no WM_KEYDOWN: sin
+           esto Alt+F9 se quedaba en el menu de sistema y no hacia nada. */
+        int vk = (int)wp;
+        if (vk == VK_F9) { InterlockedExchange(&retro_req, 1); return 0; }
+        break;                  /* el resto (Alt+F4, ...) al DefWindowProc */
+    }
     case WM_KEYDOWN: {
         int vk = (int)wp;
         if (key_capture >= 0) { on_key_assign(vk); return 0; }
-        /* F1-F9 load a save-state slot, Shift+F1-F9 save into it.  These take
-           priority over the old single-key actions (About / screenshot /
-           history), which move to Alt and F12 respectively. */
-        /* Alt+F9: volcar los ultimos RETRO_SECS segundos de audio a
-           retro_N.wav (F9 solo esta tomado por los save-states). */
-        if (vk == VK_F9 && (GetKeyState(VK_MENU) & 0x8000)) {
+        /* Ctrl+F9: la misma retro-captura sin Alt (mas comodo de pulsar). */
+        if (vk == VK_F9 && (GetKeyState(VK_CONTROL) & 0x8000)) {
             InterlockedExchange(&retro_req, 1);
             return 0;
         }
+        /* F1-F9 load a save-state slot, Shift+F1-F9 save into it.  These take
+           priority over the old single-key actions (About / screenshot /
+           history), which move to Alt and F12 respectively. */
         if (vk >= VK_F1 && vk <= VK_F9) {
             int slot = vk - VK_F1;
             int shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
