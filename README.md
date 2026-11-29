@@ -207,11 +207,19 @@ per button). Defaults:
 
 Emulator shortcuts: `F1`..`F9` load save-state slots 0..8, `Shift`+`F1`..`F9`
 save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
-`P` pause, `Ctrl`+`F9` (or `Alt`+`F9`) save the last 10 s of audio, `Ctrl`+`1` / `Ctrl`+`2` mute PSG / Direct Sound, `Esc` quit. **Hold `TAB` to fast-forward** while it is down, and
+`P` pause, `Ctrl`+`F9` (or `Alt`+`F9`) save the last 10 s of audio, `Ctrl`+`1` / `Ctrl`+`2` mute PSG / Direct Sound, `Ctrl`+`3` Direct Sound without interpolation, `Esc` quit. **Hold `TAB` to fast-forward** while it is down, and
 `-` / `=` change the output volume in 10 % steps (0..200 %).
 
 ## Version history
 
+- **v1.4.70** - Direct Sound isolated. Muting the FIFOs (`Ctrl`+`2`) removes
+  the crunch, so the defect lives in the Direct Sound path: the 32-byte FIFO,
+  its DMA refill or the resampler. It is not saturation, because the same
+  crunch survived `MixerHeadroom=25 %`. `Ctrl`+`3` switches the resampler to
+  plain zero-order hold (no interpolation, no phase accumulator), which splits
+  the path in two: if the crunch disappears with the hold, the resampler is
+  wrong; if it stays (or only the pitch changed), the samples arriving through
+  the FIFO are wrong, which points at the DMA refill.
 - **v1.4.69** - Mute-by-ear diagnosis (`Ctrl`+`1` / `Ctrl`+`2`). The retro
   capture arrived (441 000 frames, 10.000 s) and it measures clean: 0.00 % of
   samples at the DAC ceiling, no mixer dropouts (the falls to silence are

@@ -1206,6 +1206,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (vk == '1') { apu_set_dbg_mute(m ^ 1); MessageBeep(MB_ICONASTERISK); return 0; }
             if (vk == '2') { apu_set_dbg_mute(m ^ 2); MessageBeep(MB_ICONASTERISK); return 0; }
             if (vk == '0') { apu_set_dbg_mute(0); MessageBeep(MB_ICONASTERISK); return 0; }
+            if (vk == '3') { apu_set_dbg_ds_hold(!apu_get_dbg_ds_hold()); MessageBeep(MB_ICONASTERISK); return 0; }
         }
         /* F1-F9 load a save-state slot, Shift+F1-F9 save into it.  These take
            priority over the old single-key actions (About / screenshot /

@@ -117,6 +117,12 @@ static atomic_int head_q8 = 256;
  * Sound.  Se activa con Ctrl+1 / Ctrl+2 en Windows; apagar uno y dejar el otro
  * dice cual de los dos generadores produce un ruido. */
 static atomic_int dbg_mute;
+/* 1 = Direct Sound sin interpolar (escalones): separa un fallo del flujo de
+ * muestras (DMA/FIFO) de uno del remuestreador. */
+static atomic_int dbg_ds_hold;
+
+void apu_set_dbg_ds_hold(int on) { atomic_store_explicit(&dbg_ds_hold, on, memory_order_relaxed); }
+int  apu_get_dbg_ds_hold(void) { return atomic_load_explicit(&dbg_ds_hold, memory_order_relaxed); }
 
 void apu_set_dbg_mute(int m) { atomic_store_explicit(&dbg_mute, m, memory_order_relaxed); }
 int  apu_get_dbg_mute(void) { return atomic_load_explicit(&dbg_mute, memory_order_relaxed); }
@@ -324,8 +330,11 @@ static void apu_fifo_tick(GBA *g) {
         /* fifo_frac es 32.32: la parte fraccionaria en Q8 es frac >> 24.
            Se multiplica en vez de desplazar porque s0/s1 pueden ser negativos
            y un desplazamiento a la izquierda de un valor con signo es UB. */
-        a->fifo_interp[f] = (int32_t)((int64_t)s0 * 256
-            + (((int64_t)(s1 - s0) * (int64_t)a->fifo_frac[f]) >> 24));
+        if (atomic_load_explicit(&dbg_ds_hold, memory_order_relaxed))
+            a->fifo_interp[f] = (int32_t)s1 * 256;      /* sin interpolar */
+        else
+            a->fifo_interp[f] = (int32_t)((int64_t)s0 * 256
+                + (((int64_t)(s1 - s0) * (int64_t)a->fifo_frac[f]) >> 24));
     }
 }
 
