@@ -212,6 +212,17 @@ save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
 
 ## Version history
 
+- **v1.4.74** - restore the BIOS vector for Halt/Stop/IntrWait/VBlankIntrWait.
+  This is a regression of a fix that had already been verified: `959127a` sent
+  SWI 02h-05h to the real BIOS vector, so the BIOS sleep loop could re-check
+  `IF`, run the VCount/HBlank handlers and re-halt. Digimon Racing re-arms its
+  per-scanline DMA there and Eragon loads its forest the same way; without the
+  loop the affine band of the track and the forest tiles render garbage while
+  sprites (a different VRAM half) stay correct. `88a416c` reverted it together
+  with the IntrWait HLE change that made Medabots AX run fast, and threw the
+  graphics fix away with it. Only the SWI vector is restored (plus
+  `arm_enter_exception` back in `arm.h`); the HLE behaviour that caused the fast
+  clock stays as it was.
 - **v1.4.73** - FIFO reset bits (the crunch). Medabots writes `SOUNDCNT_H`
   with the FIFO reset bits set all the time (`4B0E`, `7B0E`, `F30E`): bit 11
   clears FIFO A, bit 15 clears FIFO B. GBATEK says 1 = clear the FIFO and the
