@@ -212,6 +212,13 @@ save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
 
 ## Version history
 
+- **v1.4.75** - back to the timing of v1.4.73. Sending SWI 02h-05h to the BIOS
+  vector again (v1.4.74) changed Digimon Racing for the worse: the rivals drive
+  off the track and the game keeps warning that you are going the wrong way,
+  while Eragon's forest still renders garbage. That is the same reason the
+  change had been reverted before, so it is out again. The forest and the track
+  are level data: tiles and track logic break together, which points at how the
+  level is loaded (BIOS decompression or DMA), not at the tile renderer.
 - **v1.4.73** - FIFO reset bits (the crunch). Medabots writes `SOUNDCNT_H`
   with the FIFO reset bits set all the time (`4B0E`, `7B0E`, `F30E`): bit 11
   clears FIFO A, bit 15 clears FIFO B. GBATEK says 1 = clear the FIFO and the
