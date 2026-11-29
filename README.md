@@ -212,6 +212,15 @@ save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
 
 ## Version history
 
+- **v1.4.71** - `Ctrl`+`4`: Direct Sound at half gain. The FIFO stream is
+  clean (mean sample-to-sample step 6.4 of 127, bell-shaped histogram), the
+  timer runs at 21.2 kHz and the measured pop rate is 21 424/s, the FIFO never
+  underruns and the isolated Direct Sound sits at the DAC ceiling in only
+  0.11 % of its sounding samples. What does not fit is the sum: Medabots sets
+  both FIFO volumes to 100 % (`SOUNDCNT_H` bits 2-3), so two 8-bit voices at
+  full scale plus the PSG share a single +/-511 DAC range. `Ctrl`+`4` halves
+  the Direct Sound, which is the same thing a game does when it wants two
+  voices to fit, and answers whether the crunch is that sum or the content.
 - **v1.4.70** - Direct Sound isolated. Muting the FIFOs (`Ctrl`+`2`) removes
   the crunch, so the defect lives in the Direct Sound path: the 32-byte FIFO,
   its DMA refill or the resampler. It is not saturation, because the same

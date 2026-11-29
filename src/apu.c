@@ -120,6 +120,12 @@ static atomic_int dbg_mute;
 /* 1 = Direct Sound sin interpolar (escalones): separa un fallo del flujo de
  * muestras (DMA/FIFO) de uno del remuestreador. */
 static atomic_int dbg_ds_hold;
+/* 1 = Direct Sound a la mitad: dos FIFO al 100 % suman el doble del rango del
+ * DAC, asi que la mezcla toca el techo cuando suenan las dos voces. */
+static atomic_int dbg_ds_half;
+
+void apu_set_dbg_ds_half(int on) { atomic_store_explicit(&dbg_ds_half, on, memory_order_relaxed); }
+int  apu_get_dbg_ds_half(void) { return atomic_load_explicit(&dbg_ds_half, memory_order_relaxed); }
 
 void apu_set_dbg_ds_hold(int on) { atomic_store_explicit(&dbg_ds_hold, on, memory_order_relaxed); }
 int  apu_get_dbg_ds_hold(void) { return atomic_load_explicit(&dbg_ds_hold, memory_order_relaxed); }
@@ -641,6 +647,7 @@ static void gen_sample(GBA *g, int16_t *outl, int16_t *outr) {
     int fa = a->fifo_interp[0] * ((a->cnt_h & 0x04) ? 4 : 2) / 256;
     int fb = a->fifo_interp[1] * ((a->cnt_h & 0x08) ? 4 : 2) / 256;
     if (atomic_load_explicit(&dbg_mute, memory_order_relaxed) & 2) fa = fb = 0;
+    if (atomic_load_explicit(&dbg_ds_half, memory_order_relaxed)) { fa /= 2; fb /= 2; }
     if (a->cnt_h & 0x0100) r += fa;
     if (a->cnt_h & 0x0200) l += fa;
     if (a->cnt_h & 0x1000) r += fb;
