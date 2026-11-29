@@ -212,6 +212,14 @@ save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
 
 ## Version history
 
+- **v1.4.76** - `DivArm` (SWI 07h) swaps its operands. GBATEK: DivArm is
+  identical to Div except that r0 and r1 are exchanged, because the ARM calling
+  convention passes the divisor in r0. The implementation here was a plain alias
+  of Div, so every DivArm returned the quotient upside down (b/a instead of
+  a/b). Anything the game computes with it - heading, progress along the track,
+  steering vectors - came out absurd: in Digimon Racing the rivals drove off the
+  track and into the mud of the Desert Oasis and the game kept warning that you
+  were going the wrong way, while the track itself rendered correctly.
 - **v1.4.75** - back to the timing of v1.4.73. Sending SWI 02h-05h to the BIOS
   vector again (v1.4.74) changed Digimon Racing for the worse: the rivals drive
   off the track and the game keeps warning that you are going the wrong way,

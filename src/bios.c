@@ -171,7 +171,17 @@ void swi_div32(GBA *g) {
     }
     gba_add_cycles(g, cycles);
 }
-static void swi_div_arm(GBA *g) { swi_div32(g); }
+/* GBATEK "DivArm" (SWI 07h): identico a Div pero con r0 y r1 intercambiados
+   (la convencion de llamada ARM pone el divisor en r0).  Sin el intercambio el
+   cociente sale invertido y todo calculo que lo use -direccion, progreso en
+   pista, vectores de giro- da un resultado absurdo: en Digimon Racing los NPC
+   se salian al barro y el juego avisaba de sentido contrario. */
+static void swi_div_arm(GBA *g) {
+    uint32_t t = g->cpu.r[0];
+    g->cpu.r[0] = g->cpu.r[1];
+    g->cpu.r[1] = t;
+    swi_div32(g);
+}
 static void swi_sqrt(GBA *g) {
     uint32_t n = g->cpu.r[0];
     uint32_t r = 0, b = 0x40000000;
