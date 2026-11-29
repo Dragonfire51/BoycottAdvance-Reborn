@@ -646,7 +646,12 @@ static void gen_sample(GBA *g, int16_t *outl, int16_t *outr) {
        dividiendo por 256 al final. */
     int fa = a->fifo_interp[0] * ((a->cnt_h & 0x04) ? 4 : 2) / 256;
     int fb = a->fifo_interp[1] * ((a->cnt_h & 0x08) ? 4 : 2) / 256;
-    if (atomic_load_explicit(&dbg_mute, memory_order_relaxed) & 2) fa = fb = 0;
+    {
+        int dm = atomic_load_explicit(&dbg_mute, memory_order_relaxed);
+        if (dm & 2) fa = fb = 0;      /* bit1: los dos FIFO */
+        if (dm & 4) fa = 0;           /* bit2: solo FIFO A */
+        if (dm & 8) fb = 0;           /* bit3: solo FIFO B */
+    }
     if (atomic_load_explicit(&dbg_ds_half, memory_order_relaxed)) { fa /= 2; fb /= 2; }
     if (a->cnt_h & 0x0100) r += fa;
     if (a->cnt_h & 0x0200) l += fa;

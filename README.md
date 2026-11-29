@@ -212,6 +212,15 @@ save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
 
 ## Version history
 
+- **v1.4.72** - `Ctrl`+`5` / `Ctrl`+`6`: mute FIFO A / FIFO B separately. Half
+  gain did not change the crunch either, so the level is out and the Direct
+  Sound sample path has been verified end to end: the stream dumped from the
+  FIFO is clean 8-bit audio, the timer runs at 21.2 kHz with a measured pop
+  rate of 21 424/s, the FIFO never underruns, the byte order and DMA refill are
+  correct and a full-scale sample is 19 584 in both this emulator and mGBA.
+  What is left is which of the two voices carries it: Medabots plays both
+  FIFOs, so silencing one at a time says whether the crunch belongs to A, to B
+  or to their sum.
 - **v1.4.71** - `Ctrl`+`4`: Direct Sound at half gain. The FIFO stream is
   clean (mean sample-to-sample step 6.4 of 127, bell-shaped histogram), the
   timer runs at 21.2 kHz and the measured pop rate is 21 424/s, the FIFO never

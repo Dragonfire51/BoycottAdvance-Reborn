@@ -36,8 +36,8 @@ android {
         applicationId "com.boycottadvance.reborn"
         minSdk 21
         targetSdk 34
-        versionCode 37
-        versionName "1.4.71"
+        versionCode 38
+        versionName "1.4.72"
         externalNativeBuild {
             cmake {
                 cppFlags "-std=c99"
