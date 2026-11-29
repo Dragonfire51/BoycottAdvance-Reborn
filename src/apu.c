@@ -273,12 +273,20 @@ unsigned apu_dbg_pops[2], apu_dbg_underrun[2], apu_dbg_maxlen[2];
 static FILE *g_fifodump;
 static int g_fifodump_init;
 static void fifodump(int ch, int8_t v) {
+    static FILE *fb;
+    static int initb;
     if (!g_fifodump_init) {
         const char *p = getenv("FIFODUMP");
         g_fifodump = p ? fopen(p, "wb") : NULL;
         g_fifodump_init = 1;
     }
-    if (g_fifodump) { fputc((uint8_t)v, g_fifodump); fflush(g_fifodump); }
+    if (!initb) {
+        const char *p = getenv("FIFODUMPB");
+        fb = p ? fopen(p, "wb") : NULL;
+        initb = 1;
+    }
+    FILE *f = ch ? fb : g_fifodump;
+    if (f) { fputc((uint8_t)v, f); fflush(f); }
 }
 #endif
 
@@ -328,7 +336,7 @@ static void apu_fifo_tick(GBA *g) {
                 a->fifo_len[f]--;
             }
 #ifdef APUDBG
-            if (f == 0) fifodump(f, a->fifo_held[f]);
+            fifodump(f, a->fifo_held[f]);
 #endif
             if (a->fifo_len[f] <= 16) dma_fifo_request(g, f);
         }
@@ -459,6 +467,27 @@ void apu_write_reg(GBA *g, uint32_t reg, uint16_t v) {
        the hardware is off").  Los registros de FIFO/mix/BIAS si se aceptan. */
     switch (reg) {
     case 0x082:
+#ifdef APUDBG
+        if (wv & 0x8800) {   /* bits de reset de FIFO A(11) / B(15) */
+            static int n; if (n++ < 40) fprintf(stderr, "SOUNDCNT_H reset: %04X\n", wv);
+        }
+#endif
+        /* GBATEK 4000082h bit 11/15: "Reset FIFO A/B - 1=Clear FIFO (the bit
+           is cleared automatically)".  Medabots usa estos bits para tirar lo
+           que quede en el FIFO antes de empezar un sonido; sin limpiarlo se
+           reproducen muestras viejas mezcladas con las nuevas, que suenan como
+           un crujido (el FIFO B de Medabots es un sample fuerte y recortado y
+           era justo el que se oia mal). */
+        if (wv & 0x0800) {
+            a->fifo_head[0] = a->fifo_len[0] = 0;
+            a->fifo_frac[0] = 0;
+            a->fifo_prev[0] = a->fifo_held[0] = 0;
+        }
+        if (wv & 0x8000) {
+            a->fifo_head[1] = a->fifo_len[1] = 0;
+            a->fifo_frac[1] = 0;
+            a->fifo_prev[1] = a->fifo_held[1] = 0;
+        }
         a->cnt_h = wv & 0x770F;
         if (wv & 0x0800) {   /* reset FIFO A (GBATEK): clear the whole resampler state */
             a->fifo_head[0] = a->fifo_len[0] = 0;

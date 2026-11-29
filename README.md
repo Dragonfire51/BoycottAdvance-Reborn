@@ -212,6 +212,16 @@ save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
 
 ## Version history
 
+- **v1.4.73** - FIFO reset bits (the crunch). Medabots writes `SOUNDCNT_H`
+  with the FIFO reset bits set all the time (`4B0E`, `7B0E`, `F30E`): bit 11
+  clears FIFO A, bit 15 clears FIFO B. GBATEK says 1 = clear the FIFO and the
+  bit clears itself, and mGBA acts on both, but this emulator masked them off
+  (`cnt_h = wv & 0x770F`) and did nothing, so whatever was left in the FIFO
+  kept playing mixed with the new data. In Medabots that stale content is a
+  loud clipped sample streamed through FIFO B, and it was the crunch heard
+  before the announcer: muting B (`Ctrl`+`6`) removed it, the bytes were
+  verified byte for byte against the cartridge at 0x081B9A18, and mGBA does not
+  play it. Both resets now clear the FIFO, its phase and its last sample.
 - **v1.4.72** - `Ctrl`+`5` / `Ctrl`+`6`: mute FIFO A / FIFO B separately. Half
   gain did not change the crunch either, so the level is out and the Direct
   Sound sample path has been verified end to end: the stream dumped from the
