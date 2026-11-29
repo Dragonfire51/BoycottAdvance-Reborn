@@ -16,7 +16,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define GBA_VERSION  "v1.4.68"
+#define GBA_VERSION  "v1.4.69"
 #define GBA_NAME     "BoycottAdvance Reborn"
 #define GBA_TITLE    GBA_NAME " " GBA_VERSION
 
@@ -385,6 +385,8 @@ void apu_mix(GBA *g, int16_t *stream, int nframes);     /* callback de audio */
 void apu_set_volume(int pct);
 /* margen de mezcla 25..100 %, 100 = recorte del hardware */
 void apu_set_headroom(int pct);
+void apu_set_dbg_mute(int m);   /* bit0 silencia PSG, bit1 Direct Sound */
+int  apu_get_dbg_mute(void);
 typedef struct { unsigned underruns, drops, held, mixed; } ApuStats;
 void apu_stats(ApuStats *out);                         /* diagnostico del camino de audio */
 void apu_stats_reset(void);

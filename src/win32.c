@@ -1199,6 +1199,14 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             InterlockedExchange(&retro_req, 1);
             return 0;
         }
+        /* Ctrl+1 / Ctrl+2: silenciar PSG / Direct Sound para localizar de oido
+           cual de los dos generadores hace un ruido.  Ctrl+0 restaura. */
+        if (GetKeyState(VK_CONTROL) & 0x8000) {
+            int m = apu_get_dbg_mute();
+            if (vk == '1') { apu_set_dbg_mute(m ^ 1); MessageBeep(MB_ICONASTERISK); return 0; }
+            if (vk == '2') { apu_set_dbg_mute(m ^ 2); MessageBeep(MB_ICONASTERISK); return 0; }
+            if (vk == '0') { apu_set_dbg_mute(0); MessageBeep(MB_ICONASTERISK); return 0; }
+        }
         /* F1-F9 load a save-state slot, Shift+F1-F9 save into it.  These take
            priority over the old single-key actions (About / screenshot /
            history), which move to Alt and F12 respectively. */

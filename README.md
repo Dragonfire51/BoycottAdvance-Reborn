@@ -207,11 +207,21 @@ per button). Defaults:
 
 Emulator shortcuts: `F1`..`F9` load save-state slots 0..8, `Shift`+`F1`..`F9`
 save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
-`P` pause, `Ctrl`+`F9` (or `Alt`+`F9`) save the last 10 s of audio, `Esc` quit. **Hold `TAB` to fast-forward** while it is down, and
+`P` pause, `Ctrl`+`F9` (or `Alt`+`F9`) save the last 10 s of audio, `Ctrl`+`1` / `Ctrl`+`2` mute PSG / Direct Sound, `Esc` quit. **Hold `TAB` to fast-forward** while it is down, and
 `-` / `=` change the output volume in 10 % steps (0..200 %).
 
 ## Version history
 
+- **v1.4.69** - Mute-by-ear diagnosis (`Ctrl`+`1` / `Ctrl`+`2`). The retro
+  capture arrived (441 000 frames, 10.000 s) and it measures clean: 0.00 % of
+  samples at the DAC ceiling, no mixer dropouts (the falls to silence are
+  abrupt, not the 4.4 ms declick ramp), 0.07 % of held samples, and 0.01 % of
+  the energy above 16.4 kHz. With nothing measurable in the samples, the
+  fastest way to find which half of the mixer makes the noise is to remove one
+  half and listen: `Ctrl`+`1` silences the PSG (channels 1-4), `Ctrl`+`2` the
+  Direct Sound (FIFO A/B), `Ctrl`+`0` restores both, and each toggle beeps.
+  The flags are runtime atomics read by the mixer, so they work mid-frame and
+  change nothing unless pressed.
 - **v1.4.68** - Retro capture reachable. v1.4.67 shipped the ring but the
   hotkey never fired: with Alt held Windows sends `WM_SYSKEYDOWN`, not
   `WM_KEYDOWN`, and that message was not handled, so `Alt`+`F9` fell into the

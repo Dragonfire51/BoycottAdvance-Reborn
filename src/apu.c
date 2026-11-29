@@ -113,6 +113,13 @@ void apu_set_volume(int pct) {
  * cada ataque.  Con 100 se reproduce el hardware; por debajo se escala la suma
  * antes del recorte (mas margen, menos fidelidad). */
 static atomic_int head_q8 = 256;
+/* Silencio en caliente para diagnosticar por oido: bit0 = PSG, bit1 = Direct
+ * Sound.  Se activa con Ctrl+1 / Ctrl+2 en Windows; apagar uno y dejar el otro
+ * dice cual de los dos generadores produce un ruido. */
+static atomic_int dbg_mute;
+
+void apu_set_dbg_mute(int m) { atomic_store_explicit(&dbg_mute, m, memory_order_relaxed); }
+int  apu_get_dbg_mute(void) { return atomic_load_explicit(&dbg_mute, memory_order_relaxed); }
 
 void apu_set_headroom(int pct) {
     if (pct < 25) pct = 25;
@@ -615,9 +622,7 @@ static void gen_sample(GBA *g, int16_t *outl, int16_t *outr) {
     int pv = 1 << (a->cnt_h & 3);
     int l = lsum * (((a->cnt_l >> 4) & 7) + 1) * pv / 2;
     int r = rsum * ((a->cnt_l & 7) + 1) * pv / 2;
-#ifdef APUDBG
-    if (getenv("APUMUTE") && (atoi(getenv("APUMUTE")) & 1)) l = r = 0;   /* bit0: silencia PSG */
-#endif
+    if (atomic_load_explicit(&dbg_mute, memory_order_relaxed) & 1) l = r = 0;
 
     /* Direct Sound: SOUNDCNT_H bit 2/3 = volumen A/B (0 = 50%, 1 = 100%),
        bits 8/9 y 12/13 = R/L.  La ganancia base es x4 (mGBA
@@ -626,9 +631,7 @@ static void gen_sample(GBA *g, int16_t *outl, int16_t *outr) {
        dividiendo por 256 al final. */
     int fa = a->fifo_interp[0] * ((a->cnt_h & 0x04) ? 4 : 2) / 256;
     int fb = a->fifo_interp[1] * ((a->cnt_h & 0x08) ? 4 : 2) / 256;
-#ifdef APUDBG
-    if (getenv("APUMUTE") && (atoi(getenv("APUMUTE")) & 2)) fa = fb = 0; /* bit1: silencia FIFO */
-#endif
+    if (atomic_load_explicit(&dbg_mute, memory_order_relaxed) & 2) fa = fb = 0;
     if (a->cnt_h & 0x0100) r += fa;
     if (a->cnt_h & 0x0200) l += fa;
     if (a->cnt_h & 0x1000) r += fb;
