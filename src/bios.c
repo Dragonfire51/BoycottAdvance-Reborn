@@ -526,7 +526,7 @@ void gba_swi(GBA *g, uint32_t comment) {
     if (thumb_mode_p(g)) g->cpu.r[15] += 2;
     else                 g->cpu.r[15] += 4;
 
-    bool matlog = swi_num >= 0x06 && swi_num <= 0x0A && getenv("MATLOG");
+    bool matlog = ((swi_num >= 0x06 && swi_num <= 0x0A) || swi_num == 0x0E || swi_num == 0x0F) && getenv("MATLOG");
     if (matlog) fprintf(stderr, "[MAT] %02X r0=%08X r1=%08X\n", swi_num, g->cpu.r[0], g->cpu.r[1]);
     switch (swi_num) {
     case 0x00: swi_soft_reset(g); break;

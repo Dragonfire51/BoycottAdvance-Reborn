@@ -735,7 +735,12 @@ void gba_write32(GBA *g, uint32_t addr, uint32_t v) {
     case 0x04: io_write16(g, addr & ~3u, v & 0xFFFF); io_write16(g, (addr & ~3u) + 2, v >> 16); return;
     case 0x05: wr32_al(g->pal + (addr & 0x3FC), v); return;
     case 0x06: { uint32_t o = addr & 0x1FFFC; if (o >= 0x18000) o -= 0x8000; wr32_al(g->vram + o, v); return; }
-    case 0x07: wr32_al(g->oam + (addr & 0x3FC), v); return;
+    case 0x07: {
+        uint32_t off = addr & 0x3FC;
+        if (getenv("OAMLOG"))
+            fprintf(stderr, "[OAMW32] f=%d off=%03X val=%08X\n", g->frame_count, off, v);
+        wr32_al(g->oam + off, v); return;
+    }
     case 0x0D: return;   /* EEPROM solo por DMA de 16 bit; el resto es ROM */
     case 0x0E: case 0x0F:
         /* bus de 8 bit: se escribe un solo byte, el que corresponde a la linea de direccion */
@@ -751,7 +756,12 @@ void gba_write16(GBA *g, uint32_t addr, uint16_t v) {
     case 0x04: io_write16(g, addr, v); return;
     case 0x05: wr16_al(g->pal + (addr & 0x3FE), v); return;
     case 0x06: { uint32_t o = addr & 0x1FFFE; if (o >= 0x18000) o -= 0x8000; wr16_al(g->vram + o, v); return; }
-    case 0x07: wr16_al(g->oam + (addr & 0x3FE), v); return;
+    case 0x07: {
+        uint32_t off = addr & 0x3FE;
+        if (off >= 0x06 && off < 0x3E && getenv("OAMLOG"))
+            fprintf(stderr, "[OAMW] f=%d off=%03X val=%04X\n", g->frame_count, off, v);
+        wr16_al(g->oam + off, v); return;
+    }
     case 0x0D:
         if (eeprom_addr_in_range(g, addr)) {   /* un bit de protocolo por halfword */
             eeprom_write_bit(g, (uint8_t)(v & 1));
