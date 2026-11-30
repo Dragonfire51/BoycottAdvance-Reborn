@@ -263,7 +263,9 @@ uint16_t io_read16(GBA *g, uint32_t addr) {
     case 0x136: case 0x142: case 0x15A:
     case 0x206: case 0x20A: case 0x302:
         return 0;                                             /* registros no usados (GBATEK) */
-    case 0x130: return (uint16_t)(g->key_input & 0x3FF);      /* KEYINPUT (0 = pulsado) */
+    case 0x130:
+        if (getenv("KEYLOG")) fprintf(stderr, "[KEYR] f=%d val=%04X\n", g->frame_count, g->key_input & 0x3FF);
+        return (uint16_t)(g->key_input & 0x3FF);      /* KEYINPUT (0 = pulsado) */
     case 0x132: return g->io[0x132] | (g->io[0x133] << 8);    /* KEYCNT */
     /* ---- interrupts / waitstate ---- */
     case 0x200: return g->ie;                                 /* IE */
@@ -306,6 +308,8 @@ void io_write16(GBA *g, uint32_t addr, uint16_t v) {
 static void io_write16_impl(GBA *g, uint32_t addr, uint16_t v) {
     uint32_t reg = addr & 0x3FE;
     Ppu *p = &g->ppu;
+    if (getenv("TIMLOG") && reg >= 0x100 && reg <= 0x10E)
+        fprintf(stderr, "[TIMW] f=%d %03X=%04X pc=%08X\n", g->frame_count, (unsigned)reg, v, g->cpu.r[15]);
 
     /* ---- DMA ---- */
     if (reg >= 0x0B0 && reg <= 0x0DF) {
@@ -461,6 +465,9 @@ static void io_write16_impl(GBA *g, uint32_t addr, uint16_t v) {
 void dma_run(GBA *g, int ch) {
     DmaChan *d = &g->dma[ch];
     if (!d->enabled) return;
+    if (getenv("DMALOG"))
+        fprintf(stderr, "[DMA] ch=%d src=%08X dst=%08X cnt=%04X word=%d timing=%d rep=%d\n",
+                ch, (unsigned)d->src, (unsigned)d->dst, (unsigned)d->count, d->word, d->timing, d->repeat);
 
     /* Timing 3 en DMA1/2 = modo FIFO de sonido: siempre 4 palabras de 32 bit,
        destino fijo, el contador DMAxCNT_L se ignora. */
