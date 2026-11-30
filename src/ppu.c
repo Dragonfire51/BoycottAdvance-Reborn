@@ -10,6 +10,7 @@
 #include "gba.h"
 #include "mem.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 #define TRANS 0x8000u            /* marker: transparent pixel in a layer buffer */
 
@@ -414,6 +415,7 @@ void ppu_frame_start(GBA *g) {
 }
 
 void ppu_render_line(GBA *g, int y) {
+    if (y == 0 && getenv("LINELOG")) fprintf(stderr, "[L0] dc=%04X modo=%d bg2cnt=%04X bg2pa=%04X\n", g->ppu.dispcnt, g->ppu.dispcnt & 7, g->ppu.bgcnt[2], (uint16_t)g->ppu.pa[0]);
     Ppu *p = &g->ppu;
     uint16_t dc = p->dispcnt;
     uint16_t *dst = &p->frame[(uint32_t)y * SCREEN_W];

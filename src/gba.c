@@ -303,11 +303,14 @@ static void run_frame_core(GBA *g) {
         base = g->cycle;
     g->frame_base = base + 228u * line_cycles;
 
+    static int halted_vis = 0, halted_all = 0;
     ppu_frame_start(g);                      /* recarga puntos de referencia afines */
     apu_step(g, 0);
 
     for (int line = 0; line < 228; line++) {
         int vm = (g->ppu.dispstat >> 8) & 0xFF;
+        if (line == 0) { halted_vis = halted_all = 0; }
+        if (g->cst.halt) { halted_all++; if (line < 160) halted_vis++; }
         g->ppu.vcount = (uint16_t)line;
         /* GBATEK (4000004h): the H-Blank flag is toggled on every scanline
            (0..227); the visible part of the line starts out of HBlank. */
@@ -327,6 +330,8 @@ static void run_frame_core(GBA *g) {
            game's VBlank handler (OAM/scroll/palette copy) during the last
            visible line and corrupted it. */
         if (line == 160) {
+            if (getenv("V160LOG")) fprintf(stderr, "[V160] f=%d ime=%d ie=%04X if=%04X dispstat=%04X I=%d halt=%d wmask=%04X cpsr=%08X\n",
+                g->frame_count, g->ime, g->ie, g->if_reg, g->ppu.dispstat, (g->cpu.cpsr >> 7) & 1, g->cst.halt, g->cst.wait_mask, g->cpu.cpsr);
             if (g->ppu.dispstat & 0x0008) g->if_reg |= IF_VBLANK;
             g->frame_count++;
             /* VBlankIntrWait satisfied; a wait on another mask is woken by
@@ -335,7 +340,11 @@ static void run_frame_core(GBA *g) {
             dma_trigger(g, 1);                      /* VBlank-scheduled DMA */
         }
         /* VCount match IRQ */
-        if ((g->ppu.dispstat & 0x0020) && line == vm) g->if_reg |= IF_VCOUNT;
+        if ((g->ppu.dispstat & 0x0020) && line == vm) {
+            g->if_reg |= IF_VCOUNT;
+            if (getenv("IRQLOG")) fprintf(stderr, "[VCIRQ] f=%d line=%d vm=%d ime=%d ie=%04X I=%d halt=%d\n",
+                g->frame_count, line, vm, g->ime, g->ie, (g->cpu.cpsr >> 7) & 1, g->cst.halt);
+        }
 
         /* parte visible de la linea: la CPU corre hasta el limite absoluto y al
            acabar se renderiza la linea con los registros tal como han quedado */
@@ -380,7 +389,11 @@ static void run_frame_core(GBA *g) {
         arm_execute(g, (uint32_t)hb_budget);
         sio_update(g, 0);
         apu_step(g, g->cycle - seg1);
+        if (getenv("HLINE") && g->frame_count >= 1 && g->frame_count <= 2 && line < 60)
+            fprintf(stderr, "[L] f=%d %3d halt=%d wmask=%04X if=%04X I=%d\n",
+                g->frame_count, line, g->cst.halt, g->cst.wait_mask, g->if_reg, (g->cpu.cpsr >> 7) & 1);
     }
+    if (getenv("HALTLOG")) fprintf(stderr, "[HALT] f=%d vis=%d all=%d\n", g->frame_count, halted_vis, halted_all);
     g->ppu.vcount = 0;
     /* Between frames the scanline status bits must be clear: the real LCD
        leaves VBlank/HBlank/VCount flags at 0 when line 0 starts. Keeping

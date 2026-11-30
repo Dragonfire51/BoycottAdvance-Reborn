@@ -1874,3 +1874,41 @@ Videos publicados en el repo `Dragonfire51/boycottadvance-reborn-session-export`
 - **Pendiente/limitacion**: el BIOS y la ROM siguen en el **historial** de git y
   en los assets ya publicados de releases anteriores; purgarlos requiere
   reescribir historia + force push (no hecho).
+
+## RELEASE v1.4.78 (publicado 2026-11-25)
+
+- **Digimon Racing: la pista afin (BG2, modo 1) se dibujaba mal**. El juego
+  conmuta a modo 1 desde una **tarea por scanline** que espera el flag de
+  **HBlank de la linea 55** y entonces aplica el modo afin, de forma que la
+  pista empieza en la **linea 56**. Arma una **IRQ de VCount** en esa linea y
+  espera que su handler corra mientras duerme en `VBlankIntrWait`.
+- **Causa raiz**: la BIOS real **atiende interrupciones dentro de esa espera**
+  aunque el llamador tenga `CPSR.I=1` (su bucle de IntrWait corre con IRQ
+  habilitadas y restaura `I` por SPSR al volver). Nuestro HLE despertaba la CPU
+  en la linea 55, veia la IRQ **no despachable** por `I=1`, y dejaba al juego
+  **reanudar el bucle principal con la espera aun armada**. El montaje de la
+  pista acababa ejecutandose desde el handler de VBlank en la **linea 160**, asi
+  que en frames alternos la banda afin se dibujaba como capa de texto.
+  Traza: lineas 0..54 `halt=1 wmask=0001`; linea 55 `halt=0 wmask=0001
+  if=0004 I=1`; primera lectura divergente (#85) `vc=160` (HLE) vs `vc=55`
+  (BIOS); `RDLOG`/`IOLOG`/`HALTLOG`/`SWI5LOG` (gated por env).
+- **Arreglo** (`src/arm.c`, bloque de espera de `arm_execute`), tres piezas:
+  1. atender el IRQ **dentro** de la espera (`enter_exception` ahi mismo) cuando
+     hay una despachable, como hace la BIOS;
+  2. **volver a dormir** al retornar el handler, con el marcador estatico
+     `s_wait_resume_pc` (se pone a `g->cpu.r[15]`; el handler vuelve con
+     `SUBS PC,LR,#4` a la instruccion pendiente) -> mantiene el SWI atomico;
+  3. la linea generica de despertar **no actua** con espera armada
+     (`!g->cst.wait_mask && ...`).
+- **Ojo**: el marcador es una **estatica de fichero**, NO un campo de
+  `CpuState`. Anadirlo cambia el **formato del savestate** y `gba_load_state`
+  devuelve -1 (sintoma enganoso: "juego colgado, 0/40").
+- **Verificado**: conmutaciones a modo 1 **22 -> 40 de 40** (igual que con BIOS
+  real); lineas dormidas del area visible **56 -> 160** (BIOS: 159); frame
+  renderizado HLE vs BIOS real **99,63 %** identico (bandas 0-40 y 120-160 al
+  100 %); 200 frames sin cuelgue; `load_state = 0`.
+- **Entorno**: la suite (`tools/gba_test_suite.py`) y los generadores
+  (`gen_hblank_test.py`, ...) necesitan assets externos ausentes en el sandbox
+  (`/tmp/gba-tests/lib/glyphs.asm`, `/workspace/mgba/cinema/...`); SDL2 y mingw
+  tampoco estan, asi que los binarios los construye CI (`build-binaries.yml`,
+  que publica la release con todos los artefactos al empujar un tag `v*`).

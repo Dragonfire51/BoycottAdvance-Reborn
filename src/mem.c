@@ -9,6 +9,8 @@
  */
 #include "gba.h"
 #include "mem.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include "arm.h"
 
 /* ---- helpers ---- */
@@ -235,12 +237,13 @@ uint16_t io_read16(GBA *g, uint32_t addr) {
         if (p->vcount >= 160 && p->vcount != 227) v |= 0x0001;
         if (p->hblank) v |= 0x0002;
         if (p->vcount == ((p->dispstat >> 8) & 0xFF)) v |= 0x0004;
+        if (getenv("RDLOG")) fprintf(stderr, "[RD] vc=%3u DISPSTAT=%04X pc=%08X\n", (unsigned)p->vcount, v, g->cpu.r[15]);
         return v;
     }
     case 0x006: return p->vcount;
     case 0x008: return p->bgcnt[0];
     case 0x00A: return p->bgcnt[1];
-    case 0x00C: return p->bgcnt[2];
+    case 0x00C: if (getenv("RDLOG")) fprintf(stderr, "[RD] vc=%3u BG2CNT=%04X pc=%08X\n", (unsigned)p->vcount, p->bgcnt[2], g->cpu.r[15]); return p->bgcnt[2];
     case 0x00E: return p->bgcnt[3];
     /* BGxHOFS/VOFS, BG2/3 afines, WINxH/V, MOSAIC, BLDY: solo escritura */
     case 0x048: return p->winin;
@@ -340,12 +343,12 @@ static void io_write16_impl(GBA *g, uint32_t addr, uint16_t v) {
     if (reg >= 0x060 && reg <= 0x09F) { apu_write_reg(g, reg, v); return; }
 
     switch (reg) {
-    case 0x000: p->dispcnt = v; return;
-    case 0x004: p->dispstat = v & 0xFFB8; return;          /* bits 0-2 solo lectura */
+    case 0x000: if (getenv("IOLOG")) fprintf(stderr, "[IO] vc=%3u DISPCNT=%04X pc=%08X\n", (unsigned)g->ppu.vcount, v, g->cpu.r[15]); p->dispcnt = v; return;
+    case 0x004: if (getenv("IOLOG")) fprintf(stderr, "[IO] vc=%3u DISPSTAT=%04X (vm=%u vcIRQ=%u) pc=%08X\n", (unsigned)g->ppu.vcount, v, (v>>8)&0xFF, (v>>5)&1, g->cpu.r[15]); p->dispstat = v & 0xFFB8; return;          /* bits 0-2 solo lectura */
     case 0x006: return;                                    /* VCOUNT read-only */
     case 0x008: p->bgcnt[0] = v & 0xDFFF; return;   /* bit 13 (Area Overflow) no existe en BG0 */
     case 0x00A: p->bgcnt[1] = v & 0xDFFF; return;   /* idem BG1 (solo los BGs afines lo usan) */
-    case 0x00C: p->bgcnt[2] = v; return;
+    case 0x00C: if (getenv("IOLOG")) fprintf(stderr, "[IO] vc=%3u BG2CNT=%04X pc=%08X\n", (unsigned)g->ppu.vcount, v, g->cpu.r[15]); p->bgcnt[2] = v; return;
     case 0x00E: p->bgcnt[3] = v; return;
     case 0x010: p->bghofs[0] = v & 0x1FF; return;
     case 0x012: p->bgvofs[0] = v & 0x1FF; return;

@@ -14,6 +14,7 @@
  *  - Condicion NV (0xF) = nunca; ROR por registro multiplo de 32.
  */
 #include "gba.h"
+#include <stdlib.h>
 #include "arm.h"
 #include "mem.h"
 #include <stdio.h>
@@ -150,6 +151,24 @@ static void change_mode(GBA *g, uint32_t new_cpsr) {
     set_cpsr(g, new_cpsr);
     g->cpu.r[13] = g->cpu.bank[nb][5];
     g->cpu.r[14] = g->cpu.bank[nb][6];
+}
+
+/* SWI_REAL: "1" manda todas las SWI a la BIOS real; o una lista hex separada
+   por comas ("0E,0F") para bisecar cual diverge. Requiere BIOS cargado. */
+static bool swi_use_real(GBA *g, uint32_t num) {
+    if (!g->bios_loaded) return false;
+    const char *v = getenv("SWI_REAL");
+    if (!v || !*v) return false;
+    if (v[0] == '1' && v[1] == 0) return true;
+    for (const char *q = v; *q; ) {
+        char *e;
+        unsigned long n = strtoul(q, &e, 16);
+        if (e == q) break;
+        if (n == num) return true;
+        q = e;
+        while (*q == ',' || *q == ' ') q++;
+    }
+    return false;
 }
 
 void arm_set_mode(GBA *g, uint32_t mode) {
@@ -290,6 +309,14 @@ static void arm_exec_at(GBA *g, uint32_t insn) {
 
     /* ---- SWI: bits 27-24 = 1111 (comentario de 24 bit; la BIOS GBA usa bits 23-16) ---- */
     if ((insn & 0x0F000000u) == 0x0F000000u) {
+        /* SWI_REAL: con BIOS cargado, entrar en el vector real (00000008h) en
+           vez del HLE, para poder contrastar las rutinas contra la BIOS. */
+        if (getenv("SWI5LOG") && ((insn >> 16) & 0xFFu) == 5) fprintf(stderr, "[SWI5] cyc=%u f=%d vc=%u real=%d\n", g->cycle, g->frame_count, (unsigned)g->ppu.vcount, (int)swi_use_real(g, 5));
+        if (swi_use_real(g, (insn >> 16) & 0xFFu)) {
+            uint32_t ret = g->cpu.r[15] + (thumb_mode(g) ? 2u : 4u);
+            enter_exception(g, 0x13, ret, 0x08);
+            return;
+        }
         gba_swi(g, (insn >> 16) & 0xFF);
         return;
     }
@@ -829,7 +856,11 @@ static void thumb_exec_at(GBA *g, uint16_t insn) {
     /* op == 1101: formato 16 (salto condicional) o 17 (SWI) */
     if (op == 0xD) {
         if ((insn & 0x0F00) == 0x0F00) {          /* formato 17: SWI */
-            gba_swi(g, insn & 0xFF);
+            if (getenv("SWI5LOG") && (insn & 0xFFu) == 5) fprintf(stderr, "[SWI5] cyc=%u f=%d vc=%u real=%d\n", g->cycle, g->frame_count, (unsigned)g->ppu.vcount, (int)swi_use_real(g, 5));
+            if (swi_use_real(g, insn & 0xFFu))
+                enter_exception(g, 0x13, g->cpu.r[15] + 2u, 0x08);
+            else
+                gba_swi(g, insn & 0xFF);
             return;
         }
         int cc = (insn >> 8) & 0xF;
@@ -876,7 +907,8 @@ void thumb_exec(GBA *g) {
 
 /* ------------------------------------------------------------------ */
 /* bucle publico                                                       */
-void arm_execute(GBA *g, uint32_t max_cycles) {
+
+static uint32_t s_wait_resume_pc;   /* retorno del handler atendido durante IntrWait */void arm_execute(GBA *g, uint32_t max_cycles) {
     uint32_t start = g->cycle;
     while (g->cycle - start < max_cycles) {
         /* SIO normal-mode transfer: complete it at its exact deadline, not at
@@ -900,13 +932,35 @@ void arm_execute(GBA *g, uint32_t max_cycles) {
            VBlankIntrWait) must still preempt; the wait simply stays armed
            (wait_mask) until the awaited source arrives.  Suppressing those IRQs
            stalled per-scanline handlers until VBlank (mGBA runs the real loop). */
+        if (!g->cst.wait_mask) s_wait_resume_pc = 0;
+        if (s_wait_resume_pc && g->cpu.r[15] == s_wait_resume_pc) {
+            s_wait_resume_pc = 0;
+            g->cst.halt = true;                 /* handler done: sleep again inside the SWI */
+        }
         if (g->cst.wait_mask) {
             if (g->if_reg & g->cst.wait_mask) {
                 g->cst.wait_mask = 0;           /* awaited source: wait is over */
+                s_wait_resume_pc = 0;
                 g->cst.halt = false;
-            } else if ((g->if_reg & g->ie & 0x3FFF) && g->ime &&
-                       !(g->cpu.cpsr & CPSR_I)) {
-                g->cst.halt = false;            /* deliverable unrelated IRQ preempts; wait stays armed */
+            } else if (s_wait_resume_pc) {
+                /* Unrelated IRQ handler running: let it finish.  halt and
+                   wait_mask stay armed, so the caller never leaves the SWI. */
+            } else if (g->ime && (g->if_reg & g->ie & 0x3FFF)) {
+                /* The BIOS IntrWait loop runs with IRQs enabled even when the
+                   caller had CPSR.I=1 (restored via SPSR on return), so an
+                   unrelated IRQ is serviced and the CPU halts again.  Without
+                   this the CPU woke at the VCount IRQ of line 55, could not
+                   dispatch it, resumed the main loop with the wait still armed
+                   and set up the track at line 160 instead of 55. */
+                if (gba_read32(g, 0x03007FFC) == 0) {
+                    g->if_reg = 0;
+                } else {
+                    g->cst.halt = false;
+                    s_wait_resume_pc = g->cpu.r[15];
+                    enter_exception(g, 0x12, g->cpu.r[15] + 4, 0x18);
+                    add_cycles(g, 3);
+                }
+                continue;
             } else {
                 /* The awaited flag is not set and no IRQ can be served right
                    now: the BIOS wait loop HALTs, it does NOT return to the
@@ -921,7 +975,7 @@ void arm_execute(GBA *g, uint32_t max_cycles) {
 
         /* Una CPU en halt despierta en cuanto hay una IRQ habilitada (IE & IF),
            sin importar IME ni el bit I del CPSR; IME/I solo gobiernan el salto al vector. */
-        if (g->cst.halt && (g->if_reg & g->ie & 0x3FFF)) g->cst.halt = false;
+        if (!g->cst.wait_mask && g->cst.halt && (g->if_reg & g->ie & 0x3FFF)) g->cst.halt = false;
 
         /* La IRQ tiene prioridad. IF NO se confirma aqui: el handler lo borra escribiendo 1. */
         if (g->ime && (g->if_reg & g->ie & 0x3FFF) && !(g->cpu.cpsr & CPSR_I)) {
@@ -932,11 +986,13 @@ void arm_execute(GBA *g, uint32_t max_cycles) {
                address 0 and run garbage, so acknowledge the pending sources
                instead. Applies with and without a BIOS dump. */
             if (gba_read32(g, 0x03007FFC) == 0) {
+                if (getenv("IRQLOG")) fprintf(stderr, "[IRQ-NOHANDLER] if=%04X ie=%04X pc=%08X\n", g->if_reg, g->ie, g->cpu.r[15]);
                 g->if_reg = 0;
                 continue;
             }
             /* GBATEK (ARM CPU Exceptions): LR_irq = direccion de la siguiente instruccion + 4,
                tambien en estado Thumb (se vuelve con SUBS PC,LR,#4). */
+            if (getenv("IRQLOG")) fprintf(stderr, "[IRQ-DISPATCH] if=%04X ie=%04X pc=%08X\n", g->if_reg, g->ie, g->cpu.r[15]);
             enter_exception(g, 0x12, g->cpu.r[15] + 4, 0x18);
             add_cycles(g, 3);
             continue;

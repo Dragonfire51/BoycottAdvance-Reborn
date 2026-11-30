@@ -8,6 +8,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static inline bool thumb_mode_p(GBA *g) { return (g->cpu.cpsr & CPSR_T) != 0; }
@@ -136,6 +137,7 @@ void swi_intr_wait(GBA *g) {
 static void swi_vblank_intr_wait(GBA *g) {
     /* SWI 0x05: VBlankIntrWait. Equivalente a IntrWait(1,1): descarta un
        VBlank ya pendiente y duerme hasta el siguiente. GBATEK SWI 05h. */
+    if (getenv("IRQLOG")) fprintf(stderr, "[SWI05] f=%d vc=%u if=%04X halt=%d\n", g->frame_count, (unsigned)g->ppu.vcount, g->if_reg, g->cst.halt);
     g->if_reg &= (uint16_t)~IF_VBLANK;
     g->cst.wait_mask = IF_VBLANK;
     g->cst.halt = true;

@@ -212,6 +212,22 @@ save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
 
 ## Version history
 
+- **v1.4.78** - The affine track in Digimon Racing (BG2) was drawn in the
+  wrong place. The game switches the display to mode 1 from a per-scanline
+  task that waits for the HBlank flag of line 55 and then applies the affine
+  mode, so the road starts at line 56; it arms a VCount IRQ for that line and
+  expects its handler to run while it sleeps in `VBlankIntrWait`. The real BIOS
+  services interrupts inside that wait even when the caller had `CPSR.I` set
+  (its wait loop runs with IRQs enabled and restores `I` through SPSR on
+  return). The HLE path instead woke the CPU, found the interrupt undeliverable
+  because `I` was set, and let the game resume its main loop with the wait
+  still armed; the track setup then ran from the VBlank handler at line 160, so
+  on alternate frames the affine band was drawn as a text layer. The wait now
+  services the pending interrupt inside `IntrWait`/`VBlankIntrWait` and halts
+  again when the handler returns, which keeps the SWI atomic. Mode-1 switches
+  went from 22 to 40 per 40 frames, the CPU sleeps through the visible area as
+  it does with the real BIOS, and the rendered frame matches the BIOS build to
+  99.63 % (100 % in the sky and HUD bands).
 - **v1.4.77** - Eragon boots. The fast-boot state pre-armed the VBlank
   interrupt (forced blank, DISPSTAT bit 3, IE bit 0 and IME) so that titles
   which drain a display queue from their VBlank handler would start. That is
