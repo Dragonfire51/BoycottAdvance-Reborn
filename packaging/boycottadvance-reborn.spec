@@ -18,8 +18,6 @@ mkdir -p %{buildroot}/usr/share/icons/hicolor/32x32/apps
 mkdir -p %{buildroot}/usr/share/doc/boycottadvance-reborn
 install -m755 %{_sourcedir}/boycottadvance-reborn \
     %{buildroot}/usr/lib/boycottadvance-reborn/boycottadvance-reborn
-install -m644 %{_sourcedir}/gba_bios.bin \
-    %{buildroot}/usr/lib/boycottadvance-reborn/gba_bios.bin
 install -m644 %{_sourcedir}/README.md \
     %{buildroot}/usr/share/doc/boycottadvance-reborn/README.md
 install -m644 %{_sourcedir}/boycottadvance-reborn.desktop \
@@ -31,7 +29,6 @@ ln -sf /usr/lib/boycottadvance-reborn/boycottadvance-reborn \
 
 %files
 /usr/lib/boycottadvance-reborn/boycottadvance-reborn
-/usr/lib/boycottadvance-reborn/gba_bios.bin
 /usr/bin/boycottadvance-reborn
 /usr/share/applications/boycottadvance-reborn.desktop
 /usr/share/icons/hicolor/32x32/apps/boycottadvance-reborn.png
