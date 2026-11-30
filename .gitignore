@@ -30,3 +30,10 @@ rec/
 
 # dumps del harness sin prefijo
 (null).*.bin
+
+# assets de prueba con copyright y capturas (solo raiz; assets/ sigue versionado)
+/*.mp4
+/*.zip
+/*.png
+/*.jpg
+/gba_bios.bin

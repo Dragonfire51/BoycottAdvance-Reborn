@@ -1,0 +1,6 @@
+# Never ship copyrighted test assets in `git archive` tarballs
+/gba_bios.bin  export-ignore
+/*.mp4         export-ignore
+/*.zip         export-ignore
+/*.png         export-ignore
+/*.jpg         export-ignore

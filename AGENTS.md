@@ -1858,3 +1858,19 @@ Videos publicados en el repo `Dragonfire51/boycottadvance-reborn-session-export`
   **sin regresion** (`dispcnt=1F41`, `ie=0015`), tambien con `BA_PREARM=1`.
 - **Entorno**: este sandbox **no** tiene mingw, SDL2, zip, rpmbuild ni SDK de
   Android, asi que los binarios se construyen en CI (`build-binaries.yml`).
+
+## Higiene del repo y de los binarios (2026-11-25)
+
+- **Fuera del control de versiones** (siguen en disco, solo `git rm --cached`):
+  `gba_bios.bin` (BIOS de Nintendo), la ROM de prueba `0491 - Medabots AX ...
+  .zip`, `Screenshots.zip`, `Claude_Fixes.zip`, `files.zip`, los dos `.mp4` y las
+  capturas `.png`/`.jpg` de la raiz. Patrones anadidos a `.gitignore` (solo
+  raiz: `assets/` sigue versionado).
+- **`.gitattributes`** con `export-ignore` para esos mismos patrones: cualquier
+  `git archive` (el `src.tar.gz` del CI) sale limpio.
+- **CI** (`build-binaries.yml`): el `win32.zip`/`win64.zip` ya **no** incluye
+  `gba_bios.bin` (estaba en el `cp` y en el `zip`). El README dice que no se
+  distribuyen BIOS con copyright; ahora es cierto.
+- **Pendiente/limitacion**: el BIOS y la ROM siguen en el **historial** de git y
+  en los assets ya publicados de releases anteriores; purgarlos requiere
+  reescribir historia + force push (no hecho).
