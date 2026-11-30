@@ -100,19 +100,15 @@ void gba_reset(GBA *g) {
     g->io[0x132] = 0x00; g->io[0x133] = 0x00;
     g->key_input = 0x03FF;
 
-    /* Replicate the register state the real BIOS leaves behind when it hands
-       control to the cartridge. Titles such as Pokemon Emerald queue their
-       display writes and only drain the queue from their VBlank handler, so
-       if the VBlank interrupt is not already armed the queue never flushes:
-       DISPSTAT is never written, the handler never runs, and the game
-       deadlocks. Leaving VBlank armed (DISPSTAT bit 3 + IE bit 0 + IME) and
-       the display in forced blank mirrors the hardware and lets the queue
-       drain. The IRQ vector points at the BIOS default handler so the first
-       VBlank before the game installs its own handler is harmless.
-
-       BA_NO_PREARM=1 disables this pre-arming for A/B testing: mGBA and real
-       hardware boot with IME=0 and let the ROM arm interrupts itself. */
-    if (!getenv("BA_NO_PREARM")) {
+    /* Pre-arming VBlank (DISPSTAT bit 3 + IE bit 0 + IME) at boot, with the
+       display in forced blank. It was added for titles such as Pokemon
+       Emerald that drain their display queue from the VBlank handler, but it
+       is not what the hardware does: the real BIOS hands over with IME=0 and
+       lets the ROM arm interrupts itself. It also breaks titles that enable
+       IE before installing their IRQ handler: the first VBlank lands on a
+       null callback, the CPU jumps to address 0 and the game hangs (Eragon).
+       Off by default; BA_PREARM=1 restores the old behaviour. */
+    if (getenv("BA_PREARM")) {
         g->ppu.dispcnt |= 0x0080;            /* forced blank */
         g->ppu.dispstat |= 0x0008;           /* VBlank IRQ enable */
         g->ie |= 0x0001;                     /* IE: VBlank */

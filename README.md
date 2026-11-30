@@ -212,6 +212,19 @@ save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
 
 ## Version history
 
+- **v1.4.77** - Eragon boots. The fast-boot state pre-armed the VBlank
+  interrupt (forced blank, DISPSTAT bit 3, IE bit 0 and IME) so that titles
+  which drain a display queue from their VBlank handler would start. That is
+  not what the hardware does: the real BIOS hands control over with IME=0 and
+  lets the ROM arm its own interrupts. With the interrupt already armed the
+  first VBlank arrived before the ROM had installed its handler, so the IRQ
+  vector jumped through a null callback, the CPU landed on address 0 and the
+  game hung on a white screen with `IE=0`. The pre-arming is now off by
+  default (`BA_PREARM=1` restores the old behaviour). The IRQ dispatcher also
+  read the user handler pointer from `0x03FFFFFC`, an address that does not
+  exist, instead of `0x03007FFC`, and its guard for an unset handler only ran
+  without a BIOS dump; both are fixed. Eragon now reaches its language menu
+  (48.6 % of pixels identical to mGBA, up from 2.2 %).
 - **v1.4.76** - `DivArm` (SWI 07h) swaps its operands. GBATEK: DivArm is
   identical to Div except that r0 and r1 are exchanged, because the ARM calling
   convention passes the divisor in r0. The implementation here was a plain alias

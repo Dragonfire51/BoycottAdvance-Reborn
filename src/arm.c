@@ -926,11 +926,12 @@ void arm_execute(GBA *g, uint32_t max_cycles) {
         /* La IRQ tiene prioridad. IF NO se confirma aqui: el handler lo borra escribiendo 1. */
         if (g->ime && (g->if_reg & g->ie & 0x3FFF) && !(g->cpu.cpsr & CPSR_I)) {
             g->cst.halt = false;
-            /* HLE (no BIOS dump): the BIOS dispatcher reads the user handler
-               from [0x03FFFFFC] and jumps to it. A ROM that arms an interrupt
-               before installing a handler would jump to address 0 and run
-               garbage. Acknowledge the pending sources instead. */
-            if (!g->bios_loaded && gba_read32(g, 0x03FFFFFC) == 0) {
+            /* The IRQ dispatcher (the BIOS handler at 0x128, or our HLE path)
+               reads the user handler from [0x03007FFC] and jumps to it. A ROM
+               that arms an interrupt before installing a handler would jump to
+               address 0 and run garbage, so acknowledge the pending sources
+               instead. Applies with and without a BIOS dump. */
+            if (gba_read32(g, 0x03007FFC) == 0) {
                 g->if_reg = 0;
                 continue;
             }

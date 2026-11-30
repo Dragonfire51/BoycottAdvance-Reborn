@@ -1831,3 +1831,30 @@ Videos publicados en el repo `Dragonfire51/boycottadvance-reborn-session-export`
   knob. The tap in `audio_render` proves the *stream* is clean, so if a bigger
   buffer does not help, stop looking at the mixer: ask for the WAV to be played
   in a normal player, which removes the emulator from the chain.
+
+## RELEASE v1.4.77 (publicado 2026-11-25)
+
+- **Eragon: pantalla blanca fija y atasco en el BIOS (PC=0x28)**.
+  **Causa raiz**: el estado de *fast boot* (`src/gba.c`) **pre-armaba** la IRQ
+  de VBlank: `dispcnt |= 0x0080` (forced blank), `dispstat |= 0x0008`,
+  `ie |= 0x0001`, `ime = true`. Se anadio para titulos que drenan una cola de
+  escrituras de display desde su handler de VBlank, pero **no es lo que hace el
+  hardware**: la BIOS real entrega el control con `IME=0` y el ROM arma sus
+  propias interrupciones. Con la IRQ ya armada, el primer VBlank llegaba
+  **antes** de que el ROM instalase su handler; el handler del BIOS saltaba al
+  puntero y el juego acababa en `BX r0` con `r0 = [r12] = 0` -> PC=0 -> arranque
+  de la BIOS en modo SYSTEM -> colgado con `IE=0` (nada lo despierta).
+  Traza: `EXC vec=18 from pc=080396AA`, luego `00000018 -> 00000128 -> 08000188
+  -> 08000284 -> 00000000 -> 0000001C`.
+  **Arreglo**: el pre-armado pasa a **opt-in** (`BA_PREARM=1`); por defecto off.
+- **`src/arm.c` (despacho IRQ)**: el puntero del handler del usuario se leia de
+  `0x03FFFFFC` (direccion inexistente; IWRAM acaba en `0x03007FFF`) -> ahora
+  **`0x03007FFC`** (GBATEK). El guard de "handler sin instalar" se aplica
+  **siempre** (antes solo con `!g->bios_loaded`), asi que tambien protege con
+  BIOS real.
+- **Verificado**: Eragon antes `dispcnt=0080`, `ie=0`, PC clavado en 0x28 y
+  pantalla de 1 color; ahora `dispcnt=1740`, `ie=0015`, menu de idioma, **48.6 %**
+  de pixeles identicos a mGBA (antes 2.2 %), 101 vs 127 colores. Digimon Racing
+  **sin regresion** (`dispcnt=1F41`, `ie=0015`), tambien con `BA_PREARM=1`.
+- **Entorno**: este sandbox **no** tiene mingw, SDL2, zip, rpmbuild ni SDK de
+  Android, asi que los binarios se construyen en CI (`build-binaries.yml`).

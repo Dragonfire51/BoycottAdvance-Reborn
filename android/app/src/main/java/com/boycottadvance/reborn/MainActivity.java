@@ -388,7 +388,7 @@ public class MainActivity extends Activity implements TouchControlsView.Listener
         new android.app.AlertDialog.Builder(this)
             .setTitle("BoycottAdvance Reborn")
             .setMessage("Emulador GBA (C).\n\n" +
-                        "Version 1.4.48\n" +
+                        "Version 1.4.77\n" +
                         "Nucleo C99 compartido con los builds de escritorio.\n\n" +
                         "Novedades:\n" +
                         "- Escritorio: el juego escala con la ventana al\n" +
