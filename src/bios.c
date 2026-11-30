@@ -191,6 +191,25 @@ static void swi_sqrt(GBA *g) {
     while (b) { if (n >= r + b) { n -= r + b; r = (r >> 1) | b; } else r >>= 1; b >>= 2; }
     g->cpu.r[0] = r;
 }
+/* GBATEK "ArcTan" (SWI 09h): r0 = tangente en 1.14 de 16 bits (4000h = 1.0);
+   devuelve el angulo en unidades de 1/65536 de vuelta (4000h = 90 grados,
+   rango C000h..4000h). */
+static void swi_arctan(GBA *g) {
+    int16_t t = (int16_t)(g->cpu.r[0] & 0xFFFF);
+    double a = atan((double)t / 16384.0) * (65536.0 / (2.0 * M_PI));
+    g->cpu.r[0] = (uint32_t)((int32_t)lround(a) & 0xFFFF);
+}
+/* GBATEK "ArcTan2" (SWI 0Ah): r0 = X, r1 = Y (1.14 de 16 bits); devuelve el
+   angulo 0000h-FFFFh para 0..2PI.  Sin esto el SWI devolvia r0 intacto (el
+   dispatch no tenia los casos 09h/0Ah), asi que todo rumbo calculado a partir
+   de un vector salia disparatado: en Digimon Racing los NPC se iban al barro y
+   el juego avisaba de sentido contrario en cada recta. */
+static void swi_arctan2(GBA *g) {
+    int16_t x = (int16_t)(g->cpu.r[0] & 0xFFFF);
+    int16_t y = (int16_t)(g->cpu.r[1] & 0xFFFF);
+    double a = atan2((double)y, (double)x) * (65536.0 / (2.0 * M_PI));
+    g->cpu.r[0] = (uint32_t)((int32_t)lround(a) & 0xFFFF);
+}
 static void swi_cpu_set(GBA *g) {
     uint32_t src = g->cpu.r[0];
     uint32_t dst = g->cpu.r[1];
@@ -507,6 +526,8 @@ void gba_swi(GBA *g, uint32_t comment) {
     if (thumb_mode_p(g)) g->cpu.r[15] += 2;
     else                 g->cpu.r[15] += 4;
 
+    bool matlog = swi_num >= 0x06 && swi_num <= 0x0A && getenv("MATLOG");
+    if (matlog) fprintf(stderr, "[MAT] %02X r0=%08X r1=%08X\n", swi_num, g->cpu.r[0], g->cpu.r[1]);
     switch (swi_num) {
     case 0x00: swi_soft_reset(g); break;
     case 0x01: swi_register_ram_reset(g); break;
@@ -517,6 +538,8 @@ void gba_swi(GBA *g, uint32_t comment) {
     case 0x06: swi_div32(g); break;
     case 0x07: swi_div_arm(g); break;
     case 0x08: swi_sqrt(g); break;
+    case 0x09: swi_arctan(g); break;
+    case 0x0A: swi_arctan2(g); break;
     case 0x0B: swi_cpu_set(g); break;
     case 0x0C: swi_cpu_fast_set(g); break;
     case 0x0D: swi_get_bios_checksum(g); break;
@@ -533,6 +556,7 @@ void gba_swi(GBA *g, uint32_t comment) {
     case 0x18: swi_diffunfilter(g, true,  true);  break;
     default: break;
     }
+    if (matlog) fprintf(stderr, "[MAT]   -> r0=%08X r1=%08X r3=%08X\n", g->cpu.r[0], g->cpu.r[1], g->cpu.r[3]);
     /* clear halt if we just returned from a wait that should continue */
     /* normal return: PC was already incremented by arm_exec */
 }
