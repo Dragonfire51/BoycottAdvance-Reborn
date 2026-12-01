@@ -646,8 +646,10 @@ static bool rtc_reg(GBA *g, uint32_t addr, uint32_t *reg) {
 }
 
 static uint16_t rom_read16(GBA *g, uint32_t addr) {
-    uint32_t off = addr & 0x01FFFFFEu;
-    return off + 1 < g->rom_size ? rd16_al(g->rom + off) : rom_open16(addr);
+    /* The 32MB Game Pak area repeats the cartridge image (GBATEK "Game Pak
+       ROM"), so an address past the end mirrors instead of reading open bus. */
+    uint32_t off = (addr & 0x01FFFFFEu) & g->rom_mask;
+    return rd16_al(g->rom + off);
 }
 
 /* SRAM / Flash viven en un bus de 8 bit: las lecturas de 16/32 bit repiten el byte. */

@@ -185,13 +185,11 @@ bool gba_load_rom(GBA *g, const char *path) {
     size_t got = fread(g->rom, 1, (size_t)sz, f);
     fclose(f);
     g->rom_size = (uint32_t)got;
-    g->rom_mask = 0x1FFFFFF;
-    if (g->rom_size <= 0x20000) g->rom_mask = 0x1FFFF;
-    else if (g->rom_size <= 0x40000) g->rom_mask = 0x3FFFF;    /* 256K */
-    else if (g->rom_size <= 0x80000) g->rom_mask = 0x7FFFF;    /* 512K */
-    else if (g->rom_size <= 0x100000) g->rom_mask = 0xFFFFF;   /* 1M */
-    else if (g->rom_size <= 0x200000) g->rom_mask = 0x1FFFFF;  /* 2M */
-    else { g->rom_mask = 0x1FFFFFF; }
+    {   /* Mirror period: the image repeats across the 32MB Game Pak area. */
+        uint32_t m = 1;
+        while (m < g->rom_size && m < ROM_MAX) m <<= 1;
+        g->rom_mask = m - 1;
+    }
     /* title */
     memcpy(g->rom_title, g->rom + 0xA0, 12);
     g->rom_title[12] = 0;
