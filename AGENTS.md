@@ -1875,6 +1875,31 @@ Videos publicados en el repo `Dragonfire51/boycottadvance-reborn-session-export`
   en los assets ya publicados de releases anteriores; purgarlos requiere
   reescribir historia + force push (no hecho).
 
+## RELEASE v1.4.79 (publicado 2026-11-25)
+
+- **`ArcTan2` (SWI 0Ah) leia las entradas con signo; la BIOS las usa SIN
+  signo.** Medido con BIOS real: `ArcTan2(-1,-1)=2000h`, `ArcTan2(8000h,0)=0000h`,
+  `ArcTan2(1,-1)=4000h`, `ArcTan2(0,8000h)=4000h` -> es `atan2(y,x)` sobre los
+  valores u16 y el resultado queda siempre en `0000h`-`4000h` (0-90 grados).
+  Nuestra version devolvia 225/180/315 grados en esos casos. Digimon Racing
+  llama a esta SWI ~2,7 veces por frame para el rumbo de los karts rivales.
+- **Arreglo**: `src/bios.c:swi_arctan2`, `(int16_t)` -> `(uint16_t)` (`17fe01f`).
+- **Verificacion**: ROM ARM sintetica sin ramas ni flags
+  (`tools/gen_arctan_test.py`, `16e3947`). Ojo: **en ARM el numero de SWI va en
+  los bits 16-23** (`SWI 0Ah` = `0xEF0A0000`); con `0xEF00000A` se decodifica
+  como SWI 0 (SoftReset) y salta a `0x08000000`. Resultado: 8/8 exactos en el
+  set discriminante, max 1 unidad de redondeo en el resto.
+- **`ArcTan` (09h)**: coincide con el BIOS para tan <= 1.0 (`0000/2000/12E4/09FB`
+  exactos); por encima de 1.0 el BIOS devuelve valores extranos con signo
+  extendido a 32 bits (`0xFFFFC360` para `0xC000`). Se deja el `atan`
+  matematico y se documenta; este juego no la usa (0 llamadas).
+- **Sin confirmar**: si esto cura el bug de los NPCs cayendose al barro. El
+  arreglo esta verificado contra el BIOS, pero la confirmacion en juego es del
+  usuario. Descartado en el camino: el aviso de "sentido contrario" **no era un
+  bug** (el usuario giraba el kart a proposito), y las "matrices OAM fuera de
+  rango" eran un artefacto de lectura (el area de parametros afines solapa con
+  los atributos de sprite).
+
 ## RELEASE v1.4.78 (publicado 2026-11-25)
 
 - **Digimon Racing: la pista afin (BG2, modo 1) se dibujaba mal**. El juego

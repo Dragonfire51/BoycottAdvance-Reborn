@@ -196,7 +196,7 @@ static void swi_sqrt(GBA *g) {
    rango C000h..4000h). */
 static void swi_arctan(GBA *g) {
     int16_t t = (int16_t)(g->cpu.r[0] & 0xFFFF);
-    double a = atan((double)t / 16384.0) * (65536.0 / (2.0 * M_PI));
+    double a = atan((double)t / 16384.0) * (65536.0 / 6.283185307179586476925286766559);
     g->cpu.r[0] = (uint32_t)((int32_t)lround(a) & 0xFFFF);
 }
 /* GBATEK "ArcTan2" (SWI 0Ah): r0 = X, r1 = Y (1.14 de 16 bits); devuelve el
@@ -211,7 +211,7 @@ static void swi_arctan2(GBA *g) {
        0000h-4000h (0-90 grados). Con (int16_t) el resultado se iba a 225/180. */
     uint16_t x = (uint16_t)(g->cpu.r[0] & 0xFFFF);
     uint16_t y = (uint16_t)(g->cpu.r[1] & 0xFFFF);
-    double a = atan2((double)y, (double)x) * (65536.0 / (2.0 * M_PI));
+    double a = atan2((double)y, (double)x) * (65536.0 / 6.283185307179586476925286766559);
     g->cpu.r[0] = (uint32_t)((int32_t)lround(a) & 0xFFFF);
 }
 static void swi_cpu_set(GBA *g) {

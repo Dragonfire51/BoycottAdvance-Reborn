@@ -212,6 +212,17 @@ save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
 
 ## Version history
 
+- **v1.4.79** - `ArcTan2` (BIOS SWI 0Ah) read its two arguments as signed
+  16-bit values. The real BIOS uses them unsigned: `ArcTan2(-1,-1)` returns
+  `2000h` (45 degrees) and `ArcTan2(8000h,0)` returns `0000h`, so the result
+  always lands in `0000h`-`4000h`. Our version answered 225 and 180 degrees for
+  those inputs. Digimon Racing calls this SWI about 2.7 times per frame to
+  compute the heading of the rival karts. Measured against the real BIOS with a
+  synthetic ARM ROM (`tools/gen_arctan_test.py`): after the fix 8 of 8
+  discriminating cases match exactly, with at most one unit of rounding
+  elsewhere. `ArcTan` (SWI 09h) matches the BIOS for tangents up to 1.0 and
+  differs above it, where the BIOS returns odd sign-extended values; it keeps
+  the mathematical result and is documented instead.
 - **v1.4.78** - The affine track in Digimon Racing (BG2) was drawn in the
   wrong place. The game switches the display to mode 1 from a per-scanline
   task that waits for the HBlank flag of line 55 and then applies the affine
