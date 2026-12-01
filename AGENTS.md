@@ -1875,6 +1875,31 @@ Videos publicados en el repo `Dragonfire51/boycottadvance-reborn-session-export`
   en los assets ya publicados de releases anteriores; purgarlos requiere
   reescribir historia + force push (no hecho).
 
+## RELEASE v1.4.80 (publicado 2026-12-01)
+
+Dos correcciones de hardware. **Ninguna toca el fallo de los karts de Digimon
+Racing**, que sigue abierto (ver RELEASE v1.4.79 y el aviso corregido abajo).
+
+- **Espejo del Game Pak** (`f01258b`): el area de 32 MB repite la imagen del
+  cartucho (GBATEK). `g->rom_mask` se calculaba pero el camino de lectura no lo
+  usaba, asi que pasado el final del fichero se devolvia open bus derivado de la
+  direccion. La mascara ahora sale del tamano real y se aplica en `rom_read16`.
+- **`LDRH` desalineado** (`d870806`): `rotr()` trabaja en 32 bits, asi que una
+  lectura en direccion impar devolvia el byte en la mitad alta (`0x0201` ->
+  `0x01000002` en vez de `0x0102`). El hardware rota el valor de 16 bits 8
+  posiciones. Corregido en `ldrh16()`.
+- **Verificacion**: dumps de RAM (EWRAM+IWRAM) y de pantalla identicos antes y
+  despues en el tramo probado -> los dos arreglos son correctos y ninguno cambia
+  la salida del juego. Por eso no se anuncian como solucion de ningun sintoma.
+- **Documentacion corregida** (`cd494aa`): se retira de `README.md` y de
+  `src/bios.c` la afirmacion de que el arreglo de `ArcTan2` (v1.4.79) resolvia el
+  fallo de los karts. No lo resuelve. Dato medido: el steering de los NPC se
+  queda congelado en el valor del spawn (`0x0C00` = giro a tope, verificado
+  pulsando LEFT en el kart del jugador), porque la IA que deberia recalcularlo
+  cada frame no se ejecuta.
+- **Instrumentacion**: `PCWATCH`/`WLOG`/`RDWATCH`/`DUMPEACH`/`MATLOG=all` se
+  quedan fuera de esta release (solo en el harness de `.work`).
+
 ## RELEASE v1.4.79 (publicado 2026-11-25)
 
 - **`ArcTan2` (SWI 0Ah) leia las entradas con signo; la BIOS las usa SIN

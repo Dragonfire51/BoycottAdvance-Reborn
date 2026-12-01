@@ -212,6 +212,16 @@ save into that slot, `F10` screenshot, `F11` fullscreen, `F12` about,
 
 ## Version history
 
+- **v1.4.80** - Two hardware corrections. Neither one changes the Digimon
+  Racing rival-kart behaviour; that fault is still open and this release does
+  not claim to fix it. (1) The 32MB Game Pak area repeats the cartridge image,
+  but the read path ignored the size mask, so any address past the end of the
+  file returned an address-derived open-bus value instead of the mirrored
+  image. (2) An odd-address `LDRH` rotated the value as a 32-bit quantity, so
+  `0x0201` came back as `0x01000002` instead of `0x0102`; the hardware rotates
+  the 16-bit value by 8 bits. Both were checked with RAM and frame dumps taken
+  before and after the change: identical output on the tested stretch, so the
+  corrections do not alter what the game draws or computes.
 - **v1.4.79** - `ArcTan2` (BIOS SWI 0Ah) read its two arguments as signed
   16-bit values. The real BIOS uses them unsigned: `ArcTan2(-1,-1)` returns
   `2000h` (45 degrees) and `ArcTan2(8000h,0)` returns `0000h`, so the result
