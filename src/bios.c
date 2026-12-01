@@ -201,9 +201,10 @@ static void swi_arctan(GBA *g) {
 }
 /* GBATEK "ArcTan2" (SWI 0Ah): r0 = X, r1 = Y (1.14 de 16 bits); devuelve el
    angulo 0000h-FFFFh para 0..2PI.  Sin esto el SWI devolvia r0 intacto (el
-   dispatch no tenia los casos 09h/0Ah), asi que todo rumbo calculado a partir
-   de un vector salia disparatado: en Digimon Racing los NPC se iban al barro y
-   el juego avisaba de sentido contrario en cada recta. */
+   dispatch no tenia los casos 09h/0Ah).  Los argumentos son SIN SIGNO
+   (verificado contra la BIOS real).  OJO: esta SWI no es la causa de que los
+   NPC de Digimon Racing se vayan al barro; el arreglo es correcto pero el
+   sintoma persiste. */
 static void swi_arctan2(GBA *g) {
     /* GBATEK/BIOS: las entradas se usan SIN signo (0..FFFFh). Verificado
        contra la BIOS real: ArcTan2(-1,-1)=2000h y ArcTan2(0x8000,0)=0000h,
