@@ -664,7 +664,28 @@ static void backup_write8(GBA *g, uint32_t addr, uint8_t v) {
     g->save_dirty = true;
 }
 
+/* --- read watch (RDWATCH=lo-hi) ------------------------------------------- */
+static uint32_t rdw_lo, rdw_hi;
+static int rdw_state;
+static FILE *rdw_f;
+static void rdw_flush(void) { if (rdw_f) { fclose(rdw_f); rdw_f = NULL; } }
+static void rdw_add(GBA *g, uint32_t addr) {
+    if (!rdw_state) {
+        rdw_state = 1;
+        const char *p = getenv("RDWATCH");
+        if (p) {
+            unsigned lo = 0, hi = 0;
+            if (sscanf(p, "%x-%x", &lo, &hi) == 2 && (rdw_f = fopen("rdwatch.bin", "wb")) != NULL) {
+                rdw_lo = lo; rdw_hi = hi; atexit(rdw_flush);
+            }
+        }
+    }
+    if (rdw_f && addr >= rdw_lo && addr <= rdw_hi)
+        { uint32_t rec[2] = { g->cpu.r[15], addr }; fwrite(rec, 4, 2, rdw_f); }
+}
+
 uint32_t gba_read32(GBA *g, uint32_t addr) {
+    { uint32_t r = addr >> 24; if (r == 0x02 || r == 0x03) rdw_add(g, addr); }
     switch (addr >> 24) {
     case 0x00:
         if (g->bios_last_pc == 0xFFFFFFFFu) return g->bios_prefetch;
@@ -686,6 +707,7 @@ uint32_t gba_read32(GBA *g, uint32_t addr) {
 }
 
 uint16_t gba_read16(GBA *g, uint32_t addr) {
+    { uint32_t r = addr >> 24; if (r == 0x02 || r == 0x03) rdw_add(g, addr); }
     switch (addr >> 24) {
     case 0x00: return rd16_al(g->bios + (addr & 0x3FFE));
     case 0x02: return rd16_al(g->ewram + (addr & 0x3FFFE));
@@ -730,7 +752,35 @@ uint8_t gba_read8(GBA *g, uint32_t addr) {
     }
 }
 
+/* --- reverse-engineering write log (WLOG=<file>) --------------------------- */
+typedef struct { uint32_t pc, addr, val, size; } WRec;
+static WRec  *wlog;
+static size_t wlog_n;
+static FILE  *wlog_f;
+static int    wlog_state;
+static void wlog_flush(void) {
+    if (wlog_f) { fwrite(wlog, sizeof(WRec), wlog_n, wlog_f); fclose(wlog_f); wlog_f = NULL; }
+}
+static void wlog_add(GBA *g, uint32_t addr, uint32_t val, int size) {
+    if (!wlog_state) {
+        wlog_state = 1;
+        const char *p = getenv("WLOG");
+        if (p && (wlog_f = fopen(p, "wb")) != NULL) {
+            wlog = calloc(1u << 21, sizeof(WRec));
+            if (!wlog) { fclose(wlog_f); wlog_f = NULL; return; }
+            atexit(wlog_flush);
+        }
+    }
+    if (!wlog_f || wlog_n >= (1u << 21)) return;
+    wlog[wlog_n].pc = g->cpu.r[15];
+    wlog[wlog_n].addr = addr;
+    wlog[wlog_n].val = val;
+    wlog[wlog_n].size = (uint32_t)size;
+    wlog_n++;
+}
+
 void gba_write32(GBA *g, uint32_t addr, uint32_t v) {
+    { uint32_t r = addr >> 24; if (r == 0x02 || r == 0x03) wlog_add(g, addr, v, 4); }
     switch (addr >> 24) {
     case 0x02: wr32_al(g->ewram + (addr & 0x3FFFC), v); return;
     case 0x03: wr32_al(g->iwram + (addr & 0x7FFC), v); return;
@@ -752,6 +802,7 @@ void gba_write32(GBA *g, uint32_t addr, uint32_t v) {
 }
 
 void gba_write16(GBA *g, uint32_t addr, uint16_t v) {
+    { uint32_t r = addr >> 24; if (r == 0x02 || r == 0x03) wlog_add(g, addr, v, 2); }
     switch (addr >> 24) {
     case 0x02: wr16_al(g->ewram + (addr & 0x3FFFE), v); return;
     case 0x03: wr16_al(g->iwram + (addr & 0x7FFE), v); return;
@@ -828,6 +879,7 @@ static void io_write8(GBA *g, uint32_t addr, uint8_t v) {
 }
 
 void gba_write8(GBA *g, uint32_t addr, uint8_t v) {
+    { uint32_t r = addr >> 24; if (r == 0x02 || r == 0x03) wlog_add(g, addr, v, 1); }
     switch (addr >> 24) {
     case 0x02: g->ewram[addr & 0x3FFFF] = v; return;
     case 0x03: g->iwram[addr & 0x7FFF] = v; return;

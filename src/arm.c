@@ -78,7 +78,9 @@ static uint32_t ldr32(GBA *g, uint32_t addr) {
 }
 static uint32_t ldrh16(GBA *g, uint32_t addr) {
     uint32_t v = gba_read16(g, addr & ~1u);
-    return (addr & 1) ? rotr(v, 8) : v;
+    /* The rotation is 16-bit wide: rotr() works on 32 bits and would leave the
+       byte in the upper half (0x0201 -> 0x01000002 instead of 0x0102). */
+    return (addr & 1) ? ((v >> 8) | (v << 8)) & 0xFFFFu : v;
 }
 static uint32_t ldrsh16(GBA *g, uint32_t addr) {
     if (addr & 1) return (uint32_t)(int32_t)(int8_t)gba_read8(g, addr);
