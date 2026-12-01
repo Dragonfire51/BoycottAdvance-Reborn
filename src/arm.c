@@ -317,6 +317,13 @@ static void arm_exec_at(GBA *g, uint32_t insn) {
             enter_exception(g, 0x13, ret, 0x08);
             return;
         }
+        if (getenv("SWIDBG")) {
+            uint32_t b4 = g->cpu.r[15];
+            gba_swi(g, (insn >> 16) & 0xFF);
+            fprintf(stderr, "[SWIARM] num=%02X pc %08X -> %08X\n",
+                    (unsigned)((insn >> 16) & 0xFF), b4, g->cpu.r[15]);
+            return;
+        }
         gba_swi(g, (insn >> 16) & 0xFF);
         return;
     }

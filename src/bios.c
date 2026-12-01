@@ -205,8 +205,12 @@ static void swi_arctan(GBA *g) {
    de un vector salia disparatado: en Digimon Racing los NPC se iban al barro y
    el juego avisaba de sentido contrario en cada recta. */
 static void swi_arctan2(GBA *g) {
-    int16_t x = (int16_t)(g->cpu.r[0] & 0xFFFF);
-    int16_t y = (int16_t)(g->cpu.r[1] & 0xFFFF);
+    /* GBATEK/BIOS: las entradas se usan SIN signo (0..FFFFh). Verificado
+       contra la BIOS real: ArcTan2(-1,-1)=2000h y ArcTan2(0x8000,0)=0000h,
+       es decir atan2(y,x) sobre los valores de 16 bits sin signo, rango
+       0000h-4000h (0-90 grados). Con (int16_t) el resultado se iba a 225/180. */
+    uint16_t x = (uint16_t)(g->cpu.r[0] & 0xFFFF);
+    uint16_t y = (uint16_t)(g->cpu.r[1] & 0xFFFF);
     double a = atan2((double)y, (double)x) * (65536.0 / (2.0 * M_PI));
     g->cpu.r[0] = (uint32_t)((int32_t)lround(a) & 0xFFFF);
 }
@@ -261,6 +265,7 @@ static void swi_cpu_fast_set(GBA *g) {
  * Formula (mGBA/GBATEK):
  *     [pa pb]   [sx 0 ] [cos -sin]         [rx]   [ox]   [pa pb] [cx]
  *     [pc pd] = [0  sy] [sin  cos]    ->   [ry] = [oy] - [pc pd] [cy]      */
+static int aff_log_n = 0;
 static void swi_affine_set(GBA *g) {
     int count = (int)g->cpu.r[2];
     uint32_t off = g->cpu.r[0];
@@ -288,6 +293,12 @@ static void swi_affine_set(GBA *g) {
         int32_t rx = ox - A * cx - B * cy;
         int32_t ry = oy - C * cx - D * cy;
 
+        if (getenv("AFFLOG") && aff_log_n < 6) {
+            fprintf(stderr, "[AFF] ox=%d oy=%d cx=%d cy=%d sx=%d sy=%d th=%04X | A=%d B=%d C=%d D=%d rx=%d ry=%d\n",
+                    (int)ox,(int)oy,(int)cx,(int)cy,(int)sx,(int)sy,(unsigned)theta,
+                    (int)A,(int)B,(int)C,(int)D,(int)rx,(int)ry);
+            aff_log_n++;
+        }
         gba_write16(g, dst + 0, (uint16_t)aff_sat16(A));
         gba_write16(g, dst + 2, (uint16_t)aff_sat16(B));
         gba_write16(g, dst + 4, (uint16_t)aff_sat16(C));
